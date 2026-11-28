@@ -2,7 +2,21 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { db } = require('./lib/db');
+const { db, initDatabase } = require('./lib/db');
+const { seed } = require('./lib/seed');
+
+// Pastikan database dan seeder data awal aktif saat server dijalankan
+initDatabase();
+try {
+  const studentCheck = db.prepare('SELECT count(*) as count FROM students').get();
+  if (!studentCheck || studentCheck.count === 0) {
+    console.log('Database baru terdeteksi di volume. Menjalankan auto-seeder...');
+    seed();
+  }
+} catch (e) {
+  console.log('Inisialisasi awal database...');
+  seed();
+}
 const { 
   determineCategory,
   calculateSubCpmkAttainment,
@@ -538,10 +552,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`=======================================================`);
   console.log(`🏛️ SISTEM PENGUKURAN CPL-OBE (STANDAR AKREDITASI)`);
-  console.log(`🛡️ Keamanan: Terisolasi ke Localhost 127.0.0.1 (Anti Ransomware)`);
-  console.log(`🚀 Server aktif di: http://127.0.0.1:${PORT}`);
+  console.log(`🛡️ Keamanan: Port Host terisolasi di 127.0.0.1:8586 oleh Docker`);
+  console.log(`🚀 Server aktif di internal container port: ${PORT}`);
   console.log(`=======================================================`);
 });
