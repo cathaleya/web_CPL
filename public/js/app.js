@@ -2,8 +2,47 @@
 let dashboardRadarChart = null;
 let dashboardCohortChart = null;
 let studentRadarChart = null;
+let currentCurriculumId = Number(sessionStorage.getItem('cpl_obe_prodi')) || 1;
 let currentGradingClassId = 1;
 let currentSelectedStudentId = 1;
+let currentActiveView = 'dashboard';
+
+const PRODI_META = {
+  1: { code: 'SENI-S1', name: 'S1 Pendidikan Seni', sub: 'S1 Pendidikan Seni • Kurikulum OBE 2024' },
+  2: { code: 'PEP-S2', name: 'S2 Penelitian dan Evaluasi Pendidikan (PEP)', sub: 'S2 PEP • Kurikulum OBE 2024' },
+  3: { code: 'PGSD-S1', name: 'S1 Pendidikan Guru Sekolah Dasar (PGSD)', sub: 'S1 PGSD • Kurikulum OBE 2024' }
+};
+
+function syncProdiSelectors() {
+  const ids = ['select-prodi-sidebar', 'select-prodi-topbar', 'login-prodi-select'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = String(currentCurriculumId);
+  });
+}
+
+function switchProdi(newCurriculumId, shouldReload = true) {
+  currentCurriculumId = Number(newCurriculumId) || 1;
+  sessionStorage.setItem('cpl_obe_prodi', String(currentCurriculumId));
+  syncProdiSelectors();
+
+  if (!shouldReload) return;
+
+  const meta = PRODI_META[currentCurriculumId] || PRODI_META[1];
+  const subtitleElem = document.getElementById('page-subheading');
+  if (subtitleElem && currentActiveView === 'dashboard') {
+    subtitleElem.textContent = meta.sub;
+  }
+
+  loadDashboardData();
+  loadMasterCplData();
+  loadCoursesData();
+  loadMatrixData();
+  setupClassGradingSelector();
+  setupStudentSelector();
+  loadReportsData();
+  showToast(`Beralih ke Program Studi: ${meta.name}`);
+}
 
 // Konfigurasi Standar Chart.js dengan Nuansa Akademik Profesional SI-OBE
 Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
@@ -46,11 +85,18 @@ function showLoginScreen() {
 function enterDashboard(user) {
   currentUser = user;
   updateUserDisplay(user);
+  syncProdiSelectors();
 
   const loginScreen = document.getElementById('login-screen');
   const appContainer = document.getElementById('app-container');
   if (loginScreen) loginScreen.style.display = 'none';
   if (appContainer) appContainer.style.display = 'flex';
+
+  const subtitleElem = document.getElementById('page-subheading');
+  const prodiMeta = PRODI_META[currentCurriculumId] || PRODI_META[1];
+  if (subtitleElem && currentActiveView === 'dashboard') {
+    subtitleElem.textContent = prodiMeta.sub;
+  }
 
   if (!dashboardInitialized) {
     dashboardInitialized = true;
@@ -198,6 +244,7 @@ function showToast(message) {
 // VIEW SWITCHER (Sidebar Navigation Gaya SI-OBE)
 // ==========================================
 function switchView(viewName, btnElem) {
+  currentActiveView = viewName;
   // Update sidebar active button
   const buttons = document.querySelectorAll('.sidebar-menu-btn');
   buttons.forEach(b => b.classList.remove('sidebar-active'));
@@ -218,14 +265,15 @@ function switchView(viewName, btnElem) {
   const titleElem = document.getElementById('page-heading');
   const subtitleElem = document.getElementById('page-subheading');
 
+  const prodiMeta = PRODI_META[currentCurriculumId] || PRODI_META[1];
   const meta = {
-    'dashboard': { title: 'Ringkasan Capaian CPL', sub: 'S1 Bimbingan dan Konseling • Kurikulum OBE 2024' },
-    'cpl': { title: 'Profil & Rumusan CPL', sub: 'Pengelolaan Capaian Pembelajaran Lulusan Kurikulum OBE' },
-    'courses': { title: 'Mata Kuliah & CPMK', sub: 'Distribusi SKS dan Pemetaan Capaian Pembelajaran Mata Kuliah' },
-    'matrix': { title: 'Pemetaan CPL – CPMK', sub: 'Matriks Kontribusi Bobot Kompetensi Kurikulum OBE' },
-    'grading': { title: 'Penilaian Mahasiswa', sub: 'Lembar Asesmen Komponen Nilai Terpetakan ke Sub-CPMK' },
-    'students': { title: 'Capaian Mahasiswa', sub: 'Analisis Profil Kompetensi & Dokumen Pendamping Ijazah (SKPI)' },
-    'reports': { title: 'Laporan Akreditasi & CQI', sub: 'Dokumentasi Continuous Quality Improvement (CQI) LAM/BAN-PT' }
+    'dashboard': { title: 'Ringkasan Capaian CPL', sub: prodiMeta.sub },
+    'cpl': { title: 'Profil & Rumusan CPL', sub: `${prodiMeta.name} • Pengelolaan Capaian Pembelajaran Lulusan` },
+    'courses': { title: 'Mata Kuliah & CPMK', sub: `${prodiMeta.name} • Distribusi SKS & CPMK` },
+    'matrix': { title: 'Pemetaan CPL – CPMK', sub: `${prodiMeta.name} • Matriks Kontribusi Bobot Kompetensi` },
+    'grading': { title: 'Penilaian Mahasiswa', sub: `${prodiMeta.name} • Asesmen Terpetakan Sub-CPMK` },
+    'students': { title: 'Capaian Mahasiswa', sub: `${prodiMeta.name} • Profil Kompetensi & SKPI` },
+    'reports': { title: 'Laporan Akreditasi & CQI', sub: `${prodiMeta.name} • Dokumentasi Mutu LAM/BAN-PT` }
   };
 
   if (meta[viewName] && titleElem && subtitleElem) {
@@ -267,7 +315,7 @@ function toggleMobileSidebar() {
 // ==========================================
 async function loadDashboardData() {
   try {
-    const res = await fetch('/api/dashboard/stats');
+    const res = await fetch(`/api/dashboard/stats?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
 
@@ -529,9 +577,16 @@ function renderRecentActions(actions) {
 // ==========================================
 async function loadMasterCplData() {
   try {
-    const res = await fetch('/api/cpls');
+    const res = await fetch(`/api/cpls?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
+
+    const actionCplSelect = document.getElementById('input-action-cpl');
+    if (actionCplSelect) {
+      actionCplSelect.innerHTML = json.data.map(c => `
+        <option value="${c.id}">${c.code} (${formatCategory(c.category)})</option>
+      `).join('');
+    }
 
     const tbody = document.getElementById('master-cpl-tbody');
     if (!tbody) return;
@@ -581,7 +636,7 @@ if (addCplForm) {
       const res = await fetch('/api/cpls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ curricula_id: 1, code, category, description })
+        body: JSON.stringify({ curricula_id: currentCurriculumId, code, category, description })
       });
       const json = await res.json();
       if (json.success) {
@@ -607,7 +662,7 @@ async function loadCoursesData() {
   if (!tbody) return;
 
   try {
-    const res = await fetch('/api/courses');
+    const res = await fetch(`/api/courses?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
 
@@ -637,13 +692,13 @@ async function loadCoursesData() {
 // ==========================================
 async function loadMatrixData() {
   try {
-    const resCourse = await fetch('/api/matrix/cpl-course');
+    const resCourse = await fetch(`/api/matrix/cpl-course?curriculum_id=${currentCurriculumId}`);
     const jsonCourse = await resCourse.json();
     if (jsonCourse.success) {
       renderCplCourseMatrix(jsonCourse.data);
     }
 
-    const resCpmk = await fetch('/api/matrix/cpl-cpmk');
+    const resCpmk = await fetch(`/api/matrix/cpl-cpmk?curriculum_id=${currentCurriculumId}`);
     const jsonCpmk = await resCpmk.json();
     if (jsonCpmk.success) {
       renderCplCpmkMatrix(jsonCpmk.data);
@@ -798,9 +853,13 @@ async function setupClassGradingSelector() {
   if (!select) return;
 
   try {
-    const res = await fetch('/api/classes');
+    const res = await fetch(`/api/classes?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
+
+    if (!json.data.some(c => c.id === currentGradingClassId)) {
+      currentGradingClassId = json.data.length > 0 ? json.data[0].id : 0;
+    }
 
     select.innerHTML = json.data.map(cls => `
       <option value="${cls.id}" ${cls.id === currentGradingClassId ? 'selected' : ''}>
@@ -808,12 +867,14 @@ async function setupClassGradingSelector() {
       </option>
     `).join('');
 
-    select.addEventListener('change', (e) => {
+    select.onchange = (e) => {
       currentGradingClassId = Number(e.target.value);
       loadClassGrading(currentGradingClassId);
-    });
+    };
 
-    loadClassGrading(currentGradingClassId);
+    if (currentGradingClassId) {
+      loadClassGrading(currentGradingClassId);
+    }
   } catch (err) {
     console.error('Gagal memuat kelas:', err);
   }
@@ -954,9 +1015,13 @@ async function setupStudentSelector() {
   if (!select) return;
 
   try {
-    const res = await fetch('/api/students');
+    const res = await fetch(`/api/students?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
+
+    if (!json.data.some(s => s.id === currentSelectedStudentId)) {
+      currentSelectedStudentId = json.data.length > 0 ? json.data[0].id : 0;
+    }
 
     select.innerHTML = json.data.map(st => `
       <option value="${st.id}" ${st.id === currentSelectedStudentId ? 'selected' : ''}>
@@ -964,12 +1029,14 @@ async function setupStudentSelector() {
       </option>
     `).join('');
 
-    select.addEventListener('change', (e) => {
+    select.onchange = (e) => {
       currentSelectedStudentId = Number(e.target.value);
       loadStudentAnalysis(currentSelectedStudentId);
-    });
+    };
 
-    loadStudentAnalysis(currentSelectedStudentId);
+    if (currentSelectedStudentId) {
+      loadStudentAnalysis(currentSelectedStudentId);
+    }
   } catch (err) {
     console.error('Gagal memuat selector mahasiswa:', err);
   }
@@ -1098,7 +1165,7 @@ function renderStudentRadar(cpls) {
 // ==========================================
 async function loadReportsData() {
   try {
-    const res = await fetch('/api/reports');
+    const res = await fetch(`/api/reports?curriculum_id=${currentCurriculumId}`);
     const json = await res.json();
     if (!json.success) return;
 
@@ -1190,7 +1257,8 @@ function exportAccreditationReportExcel() {
     return;
   }
 
-  fetch('/api/dashboard/stats')
+  const prodiMeta = PRODI_META[currentCurriculumId] || PRODI_META[1];
+  fetch(`/api/dashboard/stats?curriculum_id=${currentCurriculumId}`)
     .then(r => r.json())
     .then(json => {
       if (!json.success) return;
@@ -1198,7 +1266,7 @@ function exportAccreditationReportExcel() {
       const cpls = json.data.cplScores;
       const wsData = [
         ['LAPORAN KETERCAPAIAN CAPAIAN PEMBELAJARAN LULUSAN (CPL-OBE)'],
-        ['Program Studi S1 Bimbingan dan Konseling - Kurikulum 2024'],
+        [`Program Studi ${prodiMeta.name} - Kurikulum 2024`],
         ['Tanggal Unduh:', new Date().toLocaleString('id-ID')],
         [],
         ['Kode CPL', 'Kategori Ranah', 'Deskripsi CPL', 'Rata-Rata Capaian (%)', 'Target Standar (%)', 'Status Mutu']

@@ -5,12 +5,14 @@ const path = require('path');
 const { db, initDatabase } = require('./lib/db');
 const { seed } = require('./lib/seed');
 
-// Pastikan database dan seeder data awal aktif saat server dijalankan
+// Pastikan database dan seeder 3 Prodi (Seni, PEP, PGSD) aktif saat server dijalankan
 initDatabase();
 try {
-  const studentCheck = db.prepare('SELECT count(*) as count FROM students').get();
-  if (!studentCheck || studentCheck.count === 0) {
-    console.log('Database baru terdeteksi di volume. Menjalankan auto-seeder...');
+  const seniCheck = db.prepare("SELECT count(*) as count FROM study_programs WHERE code = 'SENI-S1'").get();
+  const pepCheck = db.prepare("SELECT count(*) as count FROM study_programs WHERE code = 'PEP-S2'").get();
+  const pgsdCheck = db.prepare("SELECT count(*) as count FROM study_programs WHERE code = 'PGSD-S1'").get();
+  if (!seniCheck.count || !pepCheck.count || !pgsdCheck.count) {
+    console.log('Memperbarui database ke 3 Program Studi (Seni, PEP, PGSD)...');
     seed();
   }
 } catch (e) {
@@ -149,6 +151,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ==========================================
+    // API: CURRICULA & STUDY PROGRAMS (SENI, PEP, PGSD)
+    // ==========================================
+    if (pathname === '/api/curricula' && method === 'GET') {
+      const curricula = db.prepare(`
+        SELECT 
+          c.id, c.name as curriculum_name, c.academic_year_start, c.academic_year_end,
+          sp.id as study_program_id, sp.code as prodi_code, sp.name as prodi_name,
+          sp.degree_level, sp.accreditation_status
+        FROM curricula c
+        JOIN study_programs sp ON sp.id = c.study_program_id
+        WHERE c.is_active = 1
+        ORDER BY c.id ASC
+      `).all();
+      return sendJSON(res, 200, { success: true, data: curricula });
+    }
+
+    // ==========================================
     // API: DASHBOARD STATS
     // ==========================================
     if (pathname === '/api/dashboard/stats' && method === 'GET') {
@@ -157,7 +176,11 @@ const server = http.createServer(async (req, res) => {
       const totalStudents = db.prepare(`SELECT count(*) as count FROM students WHERE curricula_id = ?`).get(curriculumId).count;
       const totalCpls = db.prepare(`SELECT count(*) as count FROM cpls WHERE curricula_id = ?`).get(curriculumId).count;
       const totalCourses = db.prepare(`SELECT count(*) as count FROM courses WHERE curricula_id = ?`).get(curriculumId).count;
-      const totalClasses = db.prepare(`SELECT count(*) as count FROM classes`).get().count;
+      const totalClasses = db.prepare(`
+        SELECT count(*) as count FROM classes cls
+        JOIN courses cr ON cr.id = cls.course_id
+        WHERE cr.curricula_id = ?
+      `).get(curriculumId).count;
 
       // Capaian rata-rata per CPL
       const cplScores = db.prepare(`
@@ -195,14 +218,15 @@ const server = http.createServer(async (req, res) => {
         ORDER BY s.entry_year ASC
       `).all(curriculumId);
 
-      // Tindak lanjut perbaikan mutu aktif
+      // Tindak lanjut perbaikan mutu aktif per kurikulum
       const recentActions = db.prepare(`
         SELECT cia.*, c.code as cpl_code, u.name as pic_name
         FROM cpl_improvement_actions cia
         JOIN cpls c ON c.id = cia.cpl_id
         LEFT JOIN users u ON u.id = cia.responsible_person
+        WHERE c.curricula_id = ?
         ORDER BY cia.id DESC LIMIT 5
-      `).all();
+      `).all(curriculumId);
 
       return sendJSON(res, 200, {
         success: true,
@@ -352,6 +376,7 @@ const server = http.createServer(async (req, res) => {
     // API: CLASSES & ASSESSMENT COMPONENTS
     // ==========================================
     if (pathname === '/api/classes' && method === 'GET') {
+      const curriculumId = Number(parsedUrl.searchParams.get('curriculum_id')) || 1;
       const classes = db.prepare(`
         SELECT 
           cls.*,
@@ -362,8 +387,9 @@ const server = http.createServer(async (req, res) => {
         FROM classes cls
         JOIN courses cr ON cr.id = cls.course_id
         LEFT JOIN lecturers l ON l.id = cls.lecturer_id
+        WHERE cr.curricula_id = ?
         ORDER BY cls.academic_year DESC, cr.code ASC
-      `).all();
+      `).all(curriculumId);
 
       return sendJSON(res, 200, { success: true, data: classes });
     }
@@ -534,38 +560,47 @@ const server = http.createServer(async (req, res) => {
     // API: REPORTS & IMPROVEMENT ACTIONS
     // ==========================================
     if (pathname === '/api/reports' && method === 'GET') {
+      const curriculumId = Number(parsedUrl.searchParams.get('curriculum_id')) || 1;
       const reports = db.prepare(`
         SELECT r.*, sp.name as prodi_name, u.name as author_name
         FROM cpl_reports r
         JOIN study_programs sp ON sp.id = r.study_program_id
         LEFT JOIN users u ON u.id = r.generated_by
+        WHERE r.curricula_id = ?
         ORDER BY r.id DESC
-      `).all();
+      `).all(curriculumId);
 
       const actions = db.prepare(`
         SELECT cia.*, c.code as cpl_code, c.description as cpl_desc, u.name as pic_name
         FROM cpl_improvement_actions cia
         JOIN cpls c ON c.id = cia.cpl_id
         LEFT JOIN users u ON u.id = cia.responsible_person
+        WHERE c.curricula_id = ?
         ORDER BY cia.id DESC
-      `).all();
+      `).all(curriculumId);
 
       return sendJSON(res, 200, { success: true, data: { reports, actions } });
     }
 
     if (pathname === '/api/reports/improvement' && method === 'POST') {
       const body = await parseBody(req);
-      const { cpl_report_id = 1, cpl_id, issue_description, improvement_plan, target_date, status = 'direncanakan' } = body;
+      const { cpl_id, issue_description, improvement_plan, target_date, status = 'direncanakan' } = body;
 
       if (!cpl_id || !issue_description || !improvement_plan) {
         return sendJSON(res, 400, { success: false, message: 'CPL, deskripsi masalah, dan rencana perbaikan wajib diisi.' });
       }
 
+      const cplRow = db.prepare(`SELECT curricula_id FROM cpls WHERE id = ?`).get(cpl_id);
+      const reportRow = cplRow
+        ? db.prepare(`SELECT id FROM cpl_reports WHERE curricula_id = ? ORDER BY id DESC LIMIT 1`).get(cplRow.curricula_id)
+        : null;
+      const reportId = reportRow ? reportRow.id : 1;
+
       const stmt = db.prepare(`
         INSERT INTO cpl_improvement_actions (cpl_report_id, cpl_id, issue_description, improvement_plan, responsible_person, target_date, status)
         VALUES (?, ?, ?, ?, 2, ?, ?)
       `);
-      stmt.run(cpl_report_id, cpl_id, issue_description.trim(), improvement_plan.trim(), target_date || null, status);
+      stmt.run(reportId, cpl_id, issue_description.trim(), improvement_plan.trim(), target_date || null, status);
 
       return sendJSON(res, 201, { success: true, message: 'Rencana perbaikan mutu CPL berhasil disimpan.' });
     }

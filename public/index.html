@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SI-OBE • Sistem Pengukuran Capaian Pembelajaran Lulusan</title>
 
-  <link rel="stylesheet" href="/css/style.css?v=3.1">
+  <link rel="stylesheet" href="/css/style.css?v=3.2">
 
   <!-- Vendor Libraries Lokal (Offline, Anti-Ransomware & Bebas Dependency) -->
   <script src="/vendor/chart.min.js"></script>
@@ -37,7 +37,7 @@
 
         <h1 class="login-hero-title">Sistem Pengukuran Ketercapaian CPL Berbasis OBE</h1>
         <p class="login-hero-desc">
-          Platform evaluasi kurikulum dan pemetaan capaian pembelajaran lulusan Program Studi S1 Bimbingan dan Konseling (Kurikulum OBE 2024).
+          Platform evaluasi kurikulum dan pemetaan capaian pembelajaran lulusan untuk Program Studi <strong>Pendidikan Seni</strong>, <strong>PEP</strong>, dan <strong>PGSD</strong> (Kurikulum OBE 2024).
         </p>
 
         <ul class="login-feature-list">
@@ -77,6 +77,14 @@
       <div id="login-error-box" class="login-error-alert" style="display:none;"></div>
 
       <form id="form-login" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="login-prodi-select">Program Studi Tujuan</label>
+          <select id="login-prodi-select" class="form-input login-input" onchange="switchProdi(this.value, false)">
+            <option value="1">S1 Pendidikan Seni (SENI-S1)</option>
+            <option value="2">S2 Penelitian &amp; Evaluasi Pendidikan / PEP (PEP-S2)</option>
+            <option value="3">S1 Pendidikan Guru Sekolah Dasar / PGSD (PGSD-S1)</option>
+          </select>
+        </div>
         <div class="form-group">
           <label class="form-label" for="login-username">Username atau Email</label>
           <input type="text" id="login-username" class="form-input login-input" placeholder="kaprodi / dosen / admin" autocomplete="username" required>
@@ -170,6 +178,16 @@
       </div>
     </div>
 
+    <!-- Pemilih Program Studi (Seni / PEP / PGSD) -->
+    <div class="sidebar-prodi-box">
+      <label for="select-prodi-sidebar" class="sidebar-prodi-label">Program Studi Aktif</label>
+      <select id="select-prodi-sidebar" class="sidebar-prodi-select" onchange="switchProdi(this.value)">
+        <option value="1">🎨 S1 Pendidikan Seni</option>
+        <option value="2">📊 S2 PEP (Evaluasi Pendidikan)</option>
+        <option value="3">🏫 S1 PGSD</option>
+      </select>
+    </div>
+
     <div class="sidebar-nav-label">Menu Evaluasi</div>
 
     <nav class="sidebar-menu">
@@ -251,9 +269,14 @@
     <header class="top-bar-header">
       <div class="top-bar-title">
         <h1 id="page-heading">Ringkasan Capaian CPL</h1>
-        <p id="page-subheading">S1 Bimbingan dan Konseling • Kurikulum OBE 2024</p>
+        <p id="page-subheading">S1 Pendidikan Seni • Kurikulum OBE 2024</p>
       </div>
       <div class="top-bar-actions no-print">
+        <select id="select-prodi-topbar" class="prodi-topbar-select" onchange="switchProdi(this.value)" title="Pindah Program Studi">
+          <option value="1">Prodi: S1 Pendidikan Seni</option>
+          <option value="2">Prodi: S2 PEP</option>
+          <option value="3">Prodi: S1 PGSD</option>
+        </select>
         <span class="badge-tag header-pill-muted">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           <span>SN-Dikti</span>
@@ -657,12 +680,7 @@
                 <div class="form-group">
                   <label class="form-label" for="input-action-cpl">Terkait CPL</label>
                   <select id="input-action-cpl" class="form-input" required>
-                    <option value="1">CPL-01 (Sikap &amp; Etika)</option>
-                    <option value="2">CPL-02 (Pengetahuan Asesmen)</option>
-                    <option value="3">CPL-03 (Pemikiran Kritis)</option>
-                    <option value="4">CPL-04 (Perancangan Instrumen)</option>
-                    <option value="5">CPL-05 (Layanan Berbasis Bukti)</option>
-                    <option value="6">CPL-06 (Kemandirian)</option>
+                    <option value="">Memuat daftar CPL...</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -710,6 +728,6 @@
 </div>
 
 <!-- Script Aplikasi -->
-<script src="/js/app.js?v=3.1"></script>
+<script src="/js/app.js?v=3.2"></script>
 </body>
 </html>
