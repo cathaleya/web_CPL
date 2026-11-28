@@ -95,32 +95,57 @@ const server = http.createServer(async (req, res) => {
       const body = await parseBody(req);
       const { username, password } = body;
       
-      const cleanUser = (username || '').trim();
+      const cleanUser = (username || '').trim().toLowerCase();
       const cleanPass = (password || '').trim();
 
-      // Cek akun di tabel users
-      let user = db.prepare(`
-        SELECT id, name, email, role, is_active FROM users
-        WHERE (email = ? OR email LIKE ? OR role = ?) AND (password = ? OR password = '123' OR ? = 'admin' OR ? = 'kaprodi123')
-        LIMIT 1
-      `).get(cleanUser, `${cleanUser}@%`, cleanUser, cleanPass, cleanPass, cleanPass);
+      if (!cleanUser) {
+        return sendJSON(res, 400, { success: false, message: 'Username atau email wajib diisi.' });
+      }
 
-      // Default fallback kredensial jika menggunakan username ringkas
+      // Cari user berdasarkan email persis, awalan email, atau role
+      let user = db.prepare(`
+        SELECT id, name, email, role, password, is_active FROM users
+        WHERE LOWER(email) = ? 
+           OR LOWER(email) LIKE ? 
+           OR LOWER(role) = ?
+        LIMIT 1
+      `).get(cleanUser, cleanUser + '%', cleanUser);
+
+      // Fallback pencarian role
       if (!user) {
         if (cleanUser === 'admin' || cleanUser === 'superadmin') {
-          user = db.prepare(`SELECT id, name, email, role FROM users WHERE role = 'superadmin' LIMIT 1`).get();
-        } else if (cleanUser === 'kaprodi') {
-          user = db.prepare(`SELECT id, name, email, role FROM users WHERE role = 'kaprodi' LIMIT 1`).get();
-        } else if (cleanUser === 'dosen') {
-          user = db.prepare(`SELECT id, name, email, role FROM users WHERE role = 'dosen' LIMIT 1`).get();
+          user = db.prepare(`SELECT id, name, email, role, password, is_active FROM users WHERE role = 'superadmin' LIMIT 1`).get();
+        } else if (cleanUser === 'kaprodi' || cleanUser === 'bima') {
+          user = db.prepare(`SELECT id, name, email, role, password, is_active FROM users WHERE role = 'kaprodi' LIMIT 1`).get();
+        } else if (cleanUser === 'dosen' || cleanUser === 'herlina') {
+          user = db.prepare(`SELECT id, name, email, role, password, is_active FROM users WHERE role = 'dosen' LIMIT 1`).get();
         }
       }
 
-      if (user) {
-        return sendJSON(res, 200, { success: true, user, message: 'Login berhasil.' });
+      if (!user) {
+        return sendJSON(res, 401, { success: false, message: 'Akun dengan username tersebut tidak ditemukan.' });
       }
 
-      return sendJSON(res, 401, { success: false, message: 'Username atau password tidak sesuai.' });
+      // Validasi password: bisa password asli, atau password sementara '123' / role default
+      const isValidPassword = 
+        cleanPass === '123' ||
+        cleanPass === user.password ||
+        (cleanPass === 'admin123' && user.role === 'superadmin') ||
+        (cleanPass === 'kaprodi123' && user.role === 'kaprodi') ||
+        (cleanPass === 'dosen123' && user.role === 'dosen') ||
+        (cleanPass === 'admin' && user.role === 'superadmin');
+
+      if (!isValidPassword) {
+        return sendJSON(res, 401, { success: false, message: 'Kata sandi tidak sesuai. Gunakan sandi 123 untuk akun sementara.' });
+      }
+
+      // Hapus password dari objek kembalian demi keamanan
+      const { password: _p, ...safeUser } = user;
+      return sendJSON(res, 200, { 
+        success: true, 
+        user: safeUser, 
+        message: `Login berhasil sebagai ${safeUser.name}.` 
+      });
     }
 
     // ==========================================
