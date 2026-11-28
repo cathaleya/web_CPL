@@ -12,42 +12,58 @@ Chart.defaults.color = '#334155';
 
 document.addEventListener('DOMContentLoaded', () => {
   initUserSession();
-  loadDashboardData();
-  setupClassGradingSelector();
-  setupStudentSelector();
-  loadMasterCplData();
-  loadCoursesData();
-  loadMatrixData();
-  loadReportsData();
-
-  window.addEventListener('click', (e) => {
-    const modal = document.getElementById('login-modal');
-    if (e.target === modal) {
-      closeLoginModal();
-    }
-  });
 });
 
 // ==========================================
-// AUTHENTICATION & LOGIN MANAGEMENT (GAYA SI-OBE)
+// AUTHENTICATION & FULL-SCREEN LOGIN (GAYA SI-OBE)
 // ==========================================
-let currentUser = {
-  id: 1,
-  name: 'Dr. Bima Santoso',
-  role: 'kaprodi',
-  email: 'bima@kampus.ac.id'
-};
+let currentUser = null;
+let dashboardInitialized = false;
 
 function initUserSession() {
   const saved = sessionStorage.getItem('cpl_obe_user');
   if (saved) {
     try {
-      currentUser = JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.name) {
+        enterDashboard(parsed);
+        return;
+      }
     } catch (e) {
       console.warn('Gagal membaca sesi pengguna:', e);
     }
   }
-  updateUserDisplay(currentUser);
+  showLoginScreen();
+}
+
+function showLoginScreen() {
+  const loginScreen = document.getElementById('login-screen');
+  const appContainer = document.getElementById('app-container');
+  if (loginScreen) loginScreen.style.display = 'flex';
+  if (appContainer) appContainer.style.display = 'none';
+}
+
+function enterDashboard(user) {
+  currentUser = user;
+  updateUserDisplay(user);
+
+  const loginScreen = document.getElementById('login-screen');
+  const appContainer = document.getElementById('app-container');
+  if (loginScreen) loginScreen.style.display = 'none';
+  if (appContainer) appContainer.style.display = 'flex';
+
+  if (!dashboardInitialized) {
+    dashboardInitialized = true;
+    loadDashboardData();
+    setupClassGradingSelector();
+    setupStudentSelector();
+    loadMasterCplData();
+    loadCoursesData();
+    loadMatrixData();
+    loadReportsData();
+  } else {
+    loadDashboardData();
+  }
 }
 
 function updateUserDisplay(user) {
@@ -70,19 +86,34 @@ function updateUserDisplay(user) {
   if (topNameElem) topNameElem.textContent = `${user.name || 'Pengguna'} (${(user.role || 'OBE').toUpperCase()})`;
 }
 
-function openLoginModal() {
-  const modal = document.getElementById('login-modal');
-  if (modal) modal.classList.add('modal-show');
+function togglePasswordVisibility() {
+  const passInput = document.getElementById('login-password');
+  const btn = document.getElementById('toggle-pass-btn');
+  if (!passInput) return;
+  if (passInput.type === 'password') {
+    passInput.type = 'text';
+    if (btn) btn.textContent = '🙈';
+  } else {
+    passInput.type = 'password';
+    if (btn) btn.textContent = '👁️';
+  }
 }
 
-function closeLoginModal() {
-  const modal = document.getElementById('login-modal');
-  if (modal) modal.classList.remove('modal-show');
+function showLoginError(msg) {
+  const box = document.getElementById('login-error-box');
+  if (!box) return;
+  if (!msg) {
+    box.style.display = 'none';
+    box.textContent = '';
+  } else {
+    box.style.display = 'block';
+    box.textContent = msg;
+  }
 }
 
 async function quickLogin(role) {
   let username = 'kaprodi';
-  let password = '123';
+  const password = '123';
 
   if (role === 'dosen') {
     username = 'dosen';
@@ -106,6 +137,13 @@ async function handleLoginSubmit(event) {
 }
 
 async function performLogin(username, password) {
+  showLoginError('');
+  const submitBtn = document.getElementById('btn-login-submit');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Memproses...';
+  }
+
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
@@ -114,18 +152,31 @@ async function performLogin(username, password) {
     });
     const data = await res.json();
     if (data.success && data.user) {
-      currentUser = data.user;
-      sessionStorage.setItem('cpl_obe_user', JSON.stringify(currentUser));
-      updateUserDisplay(currentUser);
-      closeLoginModal();
-      showToast(`Selamat datang, ${currentUser.name}!`);
+      sessionStorage.setItem('cpl_obe_user', JSON.stringify(data.user));
+      enterDashboard(data.user);
+      showToast(`Selamat datang, ${data.user.name}!`);
     } else {
-      alert(data.message || 'Username atau password tidak sesuai.');
+      showLoginError(data.message || 'Username atau kata sandi tidak sesuai.');
     }
   } catch (err) {
     console.error('Error saat login:', err);
-    alert('Terjadi kendala koneksi ke server.');
+    showLoginError('Gagal terhubung ke server. Silakan coba lagi.');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '🔓 Masuk ke Dashboard';
+    }
   }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('cpl_obe_user');
+  currentUser = null;
+  const pInput = document.getElementById('login-password');
+  if (pInput) pInput.value = '';
+  showLoginError('');
+  showLoginScreen();
+  showToast('Anda telah keluar dari sistem.');
 }
 
 // ==========================================

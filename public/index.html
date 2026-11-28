@@ -15,13 +15,106 @@
 </head>
 <body>
 
-<div id="app-container">
+<!-- ========================================== -->
+<!-- HALAMAN LOGIN UTAMA (FULL SCREEN GAYA SI-OBE) -->
+<!-- ========================================== -->
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <!-- Panel Kiri: Identitas & Keunggulan Sistem -->
+    <div class="login-brand-panel">
+      <div>
+        <div class="login-brand-badge">
+          <div class="login-emblem">OBE</div>
+          <div>
+            <div class="login-brand-name">SI-OBE</div>
+            <div class="login-brand-sub">OBE Tracker V3</div>
+          </div>
+        </div>
+
+        <h1 class="login-hero-title">Sistem Pengukuran Ketercapaian CPL Berbasis OBE</h1>
+        <p class="login-hero-desc">
+          Platform evaluasi kurikulum dan pemetaan capaian pembelajaran lulusan Program Studi S1 Bimbingan dan Konseling (Kurikulum OBE 2024).
+        </p>
+
+        <ul class="login-feature-list">
+          <li>
+            <span class="login-check">✓</span>
+            <span>Pemetaan terintegrasi CPL, CPMK, dan Sub-CPMK</span>
+          </li>
+          <li>
+            <span class="login-check">✓</span>
+            <span>Kalkulasi otomatis capaian mahasiswa dan angkatan</span>
+          </li>
+          <li>
+            <span class="login-check">✓</span>
+            <span>Ekspor laporan siap akreditasi BAN-PT / LAM &amp; CQI</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="login-brand-footer">
+        Standar Mutu SN-Dikti • Portal Akademik Terproteksi
+      </div>
+    </div>
+
+    <!-- Panel Kanan: Form Login & Akun Sementara -->
+    <div class="login-form-panel">
+      <div class="login-form-header">
+        <h2>Masuk ke Sistem</h2>
+        <p>Masukkan username dan kata sandi akun Anda, atau gunakan tombol login sementara di bawah ini.</p>
+      </div>
+
+      <div id="login-error-box" class="login-error-alert" style="display:none;"></div>
+
+      <form id="form-login" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="login-username">Username atau Email</label>
+          <input type="text" id="login-username" class="form-input login-input" placeholder="Contoh: kaprodi / dosen / admin" autocomplete="username" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-password">Kata Sandi</label>
+          <div class="login-password-wrap">
+            <input type="password" id="login-password" class="form-input login-input" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility()" id="toggle-pass-btn" title="Tampilkan / sembunyikan kata sandi">👁️</button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-login-submit" class="btn btn-primary login-submit-btn">
+          🔓 Masuk ke Dashboard
+        </button>
+      </form>
+
+      <!-- Kotak Login Sementara (1-Klik Demo) -->
+      <div class="demo-accounts-box">
+        <div class="demo-accounts-title">⚡ Login Sementara (Akses Cepat 1-Klik)</div>
+        <p class="demo-accounts-hint">Klik salah satu peran di bawah untuk langsung masuk, atau ketik manual dengan sandi <strong>123</strong>:</p>
+        <div class="demo-btn-grid">
+          <button type="button" class="demo-role-btn" onclick="quickLogin('kaprodi')">
+            <span class="demo-role-name">Kaprodi</span>
+            <span class="demo-role-user">Dr. Bima Santoso</span>
+          </button>
+          <button type="button" class="demo-role-btn" onclick="quickLogin('dosen')">
+            <span class="demo-role-name">Dosen MK</span>
+            <span class="demo-role-user">Prof. Herlina</span>
+          </button>
+          <button type="button" class="demo-role-btn" onclick="quickLogin('admin')">
+            <span class="demo-role-name">Admin OBE</span>
+            <span class="demo-role-user">Administrator</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="app-container" style="display:none;">
 
   <!-- Mobile Header -->
   <div class="mobile-header no-print">
     <div style="display:flex; align-items:center; gap:10px;">
-      <div class="sidebar-logo-icon" style="width:34px; height:34px; font-size:16px;">OBE</div>
-      <span style="font-weight:800; font-size:16px; color:#0f172a;">SI-OBE Panel</span>
+      <div class="sidebar-logo-icon" style="width:34px; height:34px; font-size:14px;">OBE</div>
+      <span style="font-weight:800; font-size:16px; color:#ffffff;">SI-OBE Panel</span>
     </div>
     <button onclick="toggleMobileSidebar()" class="btn btn-secondary btn-sm">
       ☰ Menu
@@ -81,14 +174,16 @@
 
     <!-- User Profile Footer -->
     <div class="sidebar-footer">
-      <div class="user-profile-pill" onclick="openLoginModal()" style="cursor:pointer;" title="Klik untuk ganti akun atau masuk">
+      <div class="user-profile-pill">
         <div class="user-avatar" id="sidebar-user-avatar">B</div>
         <div style="overflow:hidden; flex:1;">
           <div id="sidebar-user-name" style="font-size:12.5px; font-weight:700; color:#ffffff; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">Dr. Bima Santoso</div>
           <div id="sidebar-user-role" style="font-size:10.5px; font-weight:600; color:#93c5fd; text-transform:uppercase;">Kaprodi / Asesor OBE</div>
         </div>
-        <span style="font-size:12px; color:#cbd5e1;">⚙️</span>
       </div>
+      <button type="button" onclick="doLogout()" class="sidebar-logout-btn">
+        🚪 Keluar / Ganti Akun
+      </button>
     </div>
   </aside>
 
@@ -107,14 +202,17 @@
         <span class="badge-tag" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; font-weight:700;">
           ✓ Standar Mutu SN-Dikti
         </span>
-        <button class="btn btn-outline-primary btn-sm" onclick="openLoginModal()" id="top-user-btn" title="Klik untuk ganti akun atau masuk">
-          👤 <span id="top-user-name">Dr. Bima Santoso (Kaprodi)</span>
-        </button>
+        <span class="badge-tag" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:700;">
+          👤 <span id="top-user-name">Dr. Bima Santoso (KAPRODI)</span>
+        </span>
         <button class="btn btn-success btn-sm" onclick="exportAccreditationReportExcel()">
           📥 Ekspor Excel (.xlsx)
         </button>
         <button class="btn btn-secondary btn-sm" onclick="window.print()">
           🖨️ Cetak
+        </button>
+        <button class="btn btn-danger-outline btn-sm" onclick="doLogout()" title="Keluar ke halaman login">
+          🚪 Keluar
         </button>
       </div>
     </div>
@@ -588,72 +686,6 @@
   <div class="toast-pill">
     <span style="color:#10b981; font-size:16px;">✓</span>
     <span id="toast-message">Data berhasil diperbarui!</span>
-  </div>
-</div>
-
-<!-- ========================================== -->
-<!-- MODAL LOGIN & DEMO AKSES (GAYA SI-OBE) -->
-<!-- ========================================== -->
-<div id="login-modal" class="modal-backdrop">
-  <div class="login-modal-box">
-    <div class="login-modal-header">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div style="width:38px; height:38px; background:rgba(255,255,255,0.2); border-radius:10px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px;">🏛️</div>
-          <div style="text-align:left;">
-            <h3 style="font-size:16px; font-weight:800; color:#ffffff; margin:0;">Masuk Akun SI-OBE</h3>
-            <p style="font-size:11.5px; color:#cbd5e1; margin:2px 0 0 0;">Sistem Pengukuran CPL & Akreditasi</p>
-          </div>
-        </div>
-        <button onclick="closeLoginModal()" style="background:transparent; border:none; color:#cbd5e1; font-size:22px; cursor:pointer; line-height:1; padding:4px;">✕</button>
-      </div>
-    </div>
-    
-    <div class="login-modal-body">
-      <!-- 1-Click Quick Demo Login (Sesuai Permintaan Login Sementara) -->
-      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px; margin-bottom:18px;">
-        <div style="font-size:12px; font-weight:700; color:#1e40af; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-          <span>⚡</span> Akses Masuk Cepat / Demo Sementara (1-Klik):
-        </div>
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <button type="button" class="quick-login-btn" onclick="quickLogin('kaprodi')">
-            <span style="font-weight:700;">🔑 Masuk sebagai Kaprodi:</span> Dr. Bima Santoso
-          </button>
-          <button type="button" class="quick-login-btn" onclick="quickLogin('dosen')">
-            <span style="font-weight:700;">🔑 Masuk sebagai Dosen:</span> Prof. Herlina
-          </button>
-          <button type="button" class="quick-login-btn" onclick="quickLogin('admin')">
-            <span style="font-weight:700;">🔑 Masuk sebagai Admin OBE:</span> Administrator Mutu
-          </button>
-        </div>
-      </div>
-
-      <div style="display:flex; align-items:center; gap:10px; margin:16px 0;">
-        <hr style="flex:1; border:none; border-top:1px solid #e2e8f0;">
-        <span style="font-size:11px; font-weight:600; color:#94a3b8; text-transform:uppercase;">atau form login</span>
-        <hr style="flex:1; border:none; border-top:1px solid #e2e8f0;">
-      </div>
-
-      <!-- Form Login Biasa -->
-      <form id="form-login" onsubmit="handleLoginSubmit(event)">
-        <div class="form-group" style="margin-bottom:14px;">
-          <label class="form-label">Username atau Email:</label>
-          <input type="text" id="login-username" class="form-input" placeholder="kaprodi / dosen / admin / email" required>
-        </div>
-        <div class="form-group" style="margin-bottom:18px;">
-          <label class="form-label">Kata Sandi (Password):</label>
-          <input type="password" id="login-password" class="form-input" placeholder="Masukkan kata sandi (contoh: 123)" required>
-        </div>
-        <div style="display:flex; gap:10px;">
-          <button type="submit" class="btn btn-primary" style="flex:1; justify-content:center;">
-            🔓 Masuk
-          </button>
-          <button type="button" class="btn btn-secondary" onclick="closeLoginModal()">
-            Tutup
-          </button>
-        </div>
-      </form>
-    </div>
   </div>
 </div>
 
