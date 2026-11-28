@@ -247,12 +247,16 @@ function renderCplSummaryTable(cpls) {
 
     return `
       <tr>
-        <td style="font-weight:700; color:#1e3a8a;">${c.code}</td>
+        <td style="font-weight:800; color:#1d4ed8; font-size:14px;">${c.code}</td>
         <td>
-          <div style="font-weight:600; color:#0f172a;">${formatCategory(c.category)}</div>
-          <div style="font-size:12px; color:#64748b; margin-top:2px;">${c.description}</div>
+          <div style="margin-bottom:4px;">
+            <span class="tag-category tag-${c.category.replace(/_/g, '-')}">
+              ${formatCategory(c.category)}
+            </span>
+          </div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.45;">${c.description}</div>
         </td>
-        <td style="font-weight:800; font-size:15px; text-align:center;">
+        <td style="font-weight:800; font-size:16px; text-align:center; color:#0f172a;">
           ${avg.toFixed(1)}%
         </td>
         <td style="text-align:center;">
@@ -498,13 +502,13 @@ async function loadMasterCplData() {
 
     tbody.innerHTML = json.data.map((c, i) => `
       <tr>
-        <td style="font-weight:700; color:#1e3a8a;">${c.code}</td>
+        <td style="font-weight:800; color:#1d4ed8;">${c.code}</td>
         <td>
-          <span class="badge-tag" style="background:#f1f5f9; color:#334155; font-size:11.5px;">
+          <span class="tag-category tag-${c.category.replace(/_/g, '-')}">
             ${formatCategory(c.category)}
           </span>
         </td>
-        <td style="color:#0f172a;">${c.description}</td>
+        <td style="color:#0f172a; line-height:1.45;">${c.description}</td>
         <td style="text-align:center;">
           <span class="badge-tag ${Number(c.total_cpmk_weight) === 100 ? 'badge-secure' : 'status-pill status-cukup'}">
             ${c.mapped_cpmks_count} CPMK (${Number(c.total_cpmk_weight).toFixed(0)}%)
@@ -770,7 +774,11 @@ async function loadStudentAnalysis(studentId) {
 
     // Header info mahasiswa
     document.getElementById('analysis-student-name').textContent = student.name;
-    document.getElementById('analysis-student-nim').textContent = `NIM: ${student.nim} • Angkatan: ${student.entry_year} • Status: ${student.status.toUpperCase()}`;
+    document.getElementById('analysis-student-nim').textContent = `NIM: ${student.nim} • Angkatan: ${student.entry_year} • Program Studi: ${student.study_program_name}`;
+    const avatarElem = document.getElementById('analysis-student-avatar');
+    if (avatarElem) {
+      avatarElem.textContent = student.name ? student.name.trim().charAt(0).toUpperCase() : 'M';
+    }
 
     // Render Radar Chart Mahasiswa Individu
     renderStudentRadar(cplAttainments);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Pengukuran CPL-OBE • Penjaminan Mutu Akademik</title>
   
-  <!-- CSS Utama (Desain Bersih, Elegan, Humanis, Tanpa Tampilan Gelap / AI) -->
+  <!-- CSS Utama (Desain Menarik, Dinamis, Elegan & Humanis) -->
   <link rel="stylesheet" href="/css/style.css">
 
   <!-- Vendor Libraries Lokal (Offline, Anti-Ransomware & Bebas Dependency) -->
@@ -15,7 +15,7 @@
 </head>
 <body>
 
-  <!-- Top Academic Header -->
+  <!-- Top Academic Header (Gradien Navy Dinamis & Elegan) -->
   <header class="academic-header">
     <div class="header-inner">
       <div class="brand-wrapper">
@@ -26,20 +26,20 @@
         </div>
       </div>
       <div class="header-badges no-print">
-        <span class="badge-tag badge-curriculum">
-          Kurikulum OBE 2024
+        <span class="badge-tag badge-header-pill">
+          📅 Kurikulum OBE 2024
         </span>
-        <span class="badge-tag badge-secure">
+        <span class="badge-tag badge-header-secure">
           ✓ Standar Mutu SN-Dikti
         </span>
-        <button class="btn btn-primary btn-sm" onclick="exportAccreditationReportExcel()">
+        <button class="btn btn-success btn-sm" onclick="exportAccreditationReportExcel()">
           📥 Ekspor Excel (.xlsx)
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Navigation Tabs -->
+  <!-- Navigation Tabs (Modern Segmented Pill Design) -->
   <nav class="nav-container no-print">
     <div class="nav-inner">
       <button class="tab-btn active" data-tab="tab-dashboard">
@@ -82,27 +82,54 @@
         </div>
       </div>
 
-      <!-- Metric Stats Grid -->
+      <!-- Metric Stats Grid (Kaya Nuansa, Berwarna Elegan) -->
       <div class="stats-grid">
-        <div class="stat-card">
-          <span class="stat-label">Rata-Rata Capaian CPL</span>
-          <div class="stat-value" id="stat-avg-score">0%</div>
-          <span class="stat-sub">Target Standar Mutu: ≥ 75.0%</span>
+        <div class="stat-card stat-card-emerald">
+          <div class="stat-header">
+            <span class="stat-label">Rata-Rata Capaian CPL</span>
+            <div class="stat-icon-pill pill-emerald">🎯</div>
+          </div>
+          <div class="stat-value" id="stat-avg-score" style="color:#059669;">0%</div>
+          <span class="stat-sub">
+            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+            Target Standar Mutu: ≥ 75.0%
+          </span>
         </div>
-        <div class="stat-card">
-          <span class="stat-label">Mahasiswa Aktif Terdata</span>
-          <div class="stat-value" id="stat-students">0</div>
-          <span class="stat-sub">Angkatan 2023 & 2024</span>
+
+        <div class="stat-card stat-card-blue">
+          <div class="stat-header">
+            <span class="stat-label">Mahasiswa Terdata</span>
+            <div class="stat-icon-pill pill-blue">👥</div>
+          </div>
+          <div class="stat-value" id="stat-students" style="color:#1d4ed8;">0</div>
+          <span class="stat-sub">
+            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#3b82f6;"></span>
+            Angkatan 2023 & 2024
+          </span>
         </div>
-        <div class="stat-card">
-          <span class="stat-label">CPL Terdefinisi</span>
-          <div class="stat-value" id="stat-cpls">0</div>
-          <span class="stat-sub">4 Kategori Domain Standar KKNI</span>
+
+        <div class="stat-card stat-card-indigo">
+          <div class="stat-header">
+            <span class="stat-label">CPL Terdefinisi</span>
+            <div class="stat-icon-pill pill-indigo">📐</div>
+          </div>
+          <div class="stat-value" id="stat-cpls" style="color:#4338ca;">0</div>
+          <span class="stat-sub">
+            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#6366f1;"></span>
+            5 Ranah Kompetensi KKNI
+          </span>
         </div>
-        <div class="stat-card">
-          <span class="stat-label">Mata Kuliah Pendukung</span>
-          <div class="stat-value" id="stat-courses">0</div>
-          <span class="stat-sub">Terpetakan ke CPMK & Sub-CPMK</span>
+
+        <div class="stat-card stat-card-amber">
+          <div class="stat-header">
+            <span class="stat-label">Mata Kuliah OBE</span>
+            <div class="stat-icon-pill pill-amber">📚</div>
+          </div>
+          <div class="stat-value" id="stat-courses" style="color:#d97706;">0</div>
+          <span class="stat-sub">
+            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#f59e0b;"></span>
+            Terpetakan ke CPMK & Sub-CPMK
+          </span>
         </div>
       </div>
 
@@ -112,7 +139,7 @@
         <div class="panel-card">
           <div class="panel-header">
             <span class="panel-title">🎯 Radar Profil Ketercapaian CPL Prodi</span>
-            <span style="font-size:12px; color:#64748b;">Garis Putus-Putus: Target Standar (75%)</span>
+            <span style="font-size:12px; color:#d97706; font-weight:700;">Garis Putus-Putus: Target Standar (75%)</span>
           </div>
           <div class="panel-body">
             <div class="chart-container">
@@ -197,7 +224,7 @@
       <div class="panel-card">
         <div class="panel-header">
           <span class="panel-title">📐 Matriks Pemetaan CPL ➔ CPMK (Kunci Perhitungan Nilai)</span>
-          <span style="font-size:12px; color:#475569;">Klik tombol persentase untuk mengubah bobot kontribusi</span>
+          <span style="font-size:12.5px; color:#1d4ed8; font-weight:600;">💡 Klik tombol persentase untuk mengubah bobot kontribusi secara langsung</span>
         </div>
         <div class="panel-body" id="matrix-cpl-cpmk-container">
           <!-- Diisi via app.js -->
@@ -225,8 +252,8 @@
           <p class="section-desc">Penginputan nilai mahasiswa pada komponen tugas, kuis, UTS, praktikum, dan portofolio yang terhubung ke Sub-CPMK.</p>
         </div>
         <div>
-          <label style="font-size:13px; font-weight:700; color:#334155; margin-right:8px;">Pilih Kelas:</label>
-          <select id="select-grading-class" class="form-control" style="width:360px; display:inline-block;">
+          <label style="font-size:13px; font-weight:700; color:#334155; margin-right:8px;">Pilih Kelas Perkuliahan:</label>
+          <select id="select-grading-class" class="form-control" style="width:380px; display:inline-block;">
             <!-- Diisi via app.js -->
           </select>
         </div>
@@ -234,8 +261,8 @@
 
       <div class="panel-card">
         <div class="panel-header">
-          <span class="panel-title">📋 Lembar Nilai Komponen Asesmen (Autosave & Rekalkulasi Otomatis)</span>
-          <span style="font-size:12px; color:#059669; font-weight:600;">✓ Nilai otomatis tersimpan saat berpindah kotak input</span>
+          <span class="panel-title">📋 Lembar Nilai Komponen Asesmen</span>
+          <span style="font-size:12px; color:#059669; font-weight:700;">✓ Autosave aktif (Nilai otomatis tersimpan saat berpindah kotak input)</span>
         </div>
         <div class="panel-body" id="grading-table-container">
           <!-- Spreadsheet Grid Nilai -->
@@ -260,12 +287,16 @@
         </div>
       </div>
 
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; margin-bottom:24px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <!-- Student Hero Profile Card -->
+      <div class="student-profile-hero">
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div class="student-avatar" id="analysis-student-avatar">M</div>
           <div>
-            <h3 id="analysis-student-name" style="font-size:19px; font-weight:700; color:#0f172a;">-</h3>
-            <p id="analysis-student-nim" style="font-size:13px; color:#64748b; margin-top:2px;">-</p>
+            <h3 id="analysis-student-name" style="font-size:20px; font-weight:800; color:#0f172a;">-</h3>
+            <p id="analysis-student-nim" style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500;">-</p>
           </div>
+        </div>
+        <div class="no-print">
           <button class="btn btn-secondary btn-sm" onclick="window.print()">
             🖨️ Cetak Transkrip CPL
           </button>
@@ -277,7 +308,7 @@
         <div class="panel-card">
           <div class="panel-header">
             <span class="panel-title">🎯 Profil Radar Ketercapaian CPL Mahasiswa</span>
-            <span style="font-size:12px; color:#d97706; font-weight:600;">Ambang Kelulusan: 70%</span>
+            <span style="font-size:12px; color:#d97706; font-weight:700;">Garis Putus-Putus: Ambang Kelulusan (70%)</span>
           </div>
           <div class="panel-body">
             <div class="chart-container">
@@ -354,7 +385,7 @@
               <thead>
                 <tr>
                   <th style="width:90px;">Kode CPL</th>
-                  <th style="width:160px;">Kategori</th>
+                  <th style="width:170px;">Ranah Kategori</th>
                   <th>Rumusan Deskripsi</th>
                   <th style="text-align:center; width:130px;">CPMK Terpetakan</th>
                 </tr>
