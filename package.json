@@ -1,0 +1,24 @@
+{
+  "name": "sistem-cpl-obe",
+  "version": "1.0.0",
+  "description": "Sistem Informasi Pengukuran Capaian Pembelajaran Lulusan (CPL-OBE) Berbasis Standar Akreditasi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "seed": "node lib/seed.js"
+  },
+  "keywords": [
+    "cpl",
+    "cpmk",
+    "obe",
+    "kurikulum-merdeka",
+    "akreditasi",
+    "anti-ransomware"
+  ],
+  "author": "Tim Akademik & Pengembang OBE",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

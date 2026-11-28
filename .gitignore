@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.npm/
+
+# Environment files & Secrets
+.env
+.env.local
+.env.*.local
+
+# Runtime logs
+logs/
+*.log
+npm-debug.log*
+
+# Database temporary / WAL journals
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Export temporary files
+export/*.xlsx

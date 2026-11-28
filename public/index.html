@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Pengukuran CPL-OBE • Penjaminan Mutu Akademik</title>
+  
+  <!-- CSS Utama (Desain Bersih, Elegan, Humanis, Tanpa Tampilan Gelap / AI) -->
+  <link rel="stylesheet" href="/css/style.css">
+
+  <!-- Vendor Libraries Lokal (Offline, Anti-Ransomware & Bebas Dependency) -->
+  <script src="/vendor/chart.min.js"></script>
+  <script src="/vendor/jszip.min.js"></script>
+  <script src="/vendor/xlsx.full.min.js"></script>
+</head>
+<body>
+
+  <!-- Top Academic Header -->
+  <header class="academic-header">
+    <div class="header-inner">
+      <div class="brand-wrapper">
+        <div class="brand-logo">OBE</div>
+        <div class="brand-title">
+          <h1>Sistem Pengukuran Capaian Pembelajaran Lulusan (CPL)</h1>
+          <p>Outcome-Based Education • Program Studi S1 Bimbingan dan Konseling</p>
+        </div>
+      </div>
+      <div class="header-badges no-print">
+        <span class="badge-tag badge-curriculum">
+          Kurikulum OBE 2024
+        </span>
+        <span class="badge-tag badge-secure">
+          🛡️ Sandbox Terisolasi (Anti-Ransomware)
+        </span>
+        <button class="btn btn-primary btn-sm" onclick="exportAccreditationReportExcel()">
+          📥 Ekspor Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-container no-print">
+    <div class="nav-inner">
+      <button class="tab-btn active" data-tab="tab-dashboard">
+        📊 Dashboard Eksekutif
+      </button>
+      <button class="tab-btn" data-tab="tab-matrix">
+        🔗 Matriks Pemetaan (CPL-MK-CPMK)
+      </button>
+      <button class="tab-btn" data-tab="tab-grading">
+        📝 Asesmen & Input Nilai
+      </button>
+      <button class="tab-btn" data-tab="tab-students">
+        👤 Analisis Capaian Mahasiswa
+      </button>
+      <button class="tab-btn" data-tab="tab-master">
+        📚 Master CPL & Kurikulum
+      </button>
+      <button class="tab-btn" data-tab="tab-reports">
+        📑 Laporan Akreditasi & Tindak Lanjut
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="main-wrapper">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: DASHBOARD EKSEKUTIF -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="tab-content active">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Dashboard Ketercapaian CPL Program Studi</h2>
+          <p class="section-desc">Pemantauan ketercapaian kompetensi lulusan berdasarkan perhitungan kumulatif nilai asesmen dan bobot kurikulum.</p>
+        </div>
+        <div class="no-print">
+          <button class="btn btn-secondary btn-sm" onclick="window.print()">
+            🖨️ Cetak Ringkasan
+          </button>
+        </div>
+      </div>
+
+      <!-- Metric Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Rata-Rata Capaian CPL</span>
+          <div class="stat-value" id="stat-avg-score">0%</div>
+          <span class="stat-sub">Target Standar Mutu: ≥ 75.0%</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Mahasiswa Aktif Terdata</span>
+          <div class="stat-value" id="stat-students">0</div>
+          <span class="stat-sub">Angkatan 2023 & 2024</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">CPL Terdefinisi</span>
+          <div class="stat-value" id="stat-cpls">0</div>
+          <span class="stat-sub">4 Kategori Domain Standar KKNI</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Mata Kuliah Pendukung</span>
+          <div class="stat-value" id="stat-courses">0</div>
+          <span class="stat-sub">Terpetakan ke CPMK & Sub-CPMK</span>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="charts-grid">
+        <!-- Radar Chart CPL -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">🎯 Radar Profil Ketercapaian CPL Prodi</span>
+            <span style="font-size:12px; color:#64748b;">Garis Putus-Putus: Target Standar (75%)</span>
+          </div>
+          <div class="panel-body">
+            <div class="chart-container">
+              <canvas id="radarCplChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cohort Bar Chart -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">📈 Capaian Rata-Rata per Angkatan</span>
+            <span style="font-size:12px; color:#64748b;">Komparasi Lintas Semester</span>
+          </div>
+          <div class="panel-body">
+            <div class="chart-container">
+              <canvas id="cohortBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table & Distribution Grid -->
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px;">
+        <!-- Tabel Capaian CPL -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">📋 Ringkasan Ketercapaian per Butir CPL</span>
+          </div>
+          <div class="table-responsive">
+            <table class="academic-table">
+              <thead>
+                <tr>
+                  <th style="width:90px;">Kode CPL</th>
+                  <th>Kategori & Deskripsi Capaian</th>
+                  <th style="width:130px; text-align:center;">Capaian Rata-Rata</th>
+                  <th style="width:140px; text-align:center;">Status Ketercapaian</th>
+                </tr>
+              </thead>
+              <tbody id="cpl-summary-tbody">
+                <!-- Diisi via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Distribusi & Tindak Lanjut -->
+        <div>
+          <div class="panel-card" style="margin-bottom:20px;">
+            <div class="panel-header">
+              <span class="panel-title">📊 Distribusi Kategori Nilai</span>
+            </div>
+            <div class="panel-body" id="distribution-container">
+              <!-- Diisi via app.js -->
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <span class="panel-title">🛡️ Tindak Lanjut Mutu Terkini</span>
+            </div>
+            <div class="panel-body" id="recent-actions-container">
+              <!-- Diisi via app.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: MATRIKS PEMETAAN KURIKULUM -->
+    <!-- ========================================== -->
+    <section id="tab-matrix" class="tab-content">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Matriks Pemetaan Kurikulum OBE</h2>
+          <p class="section-desc">Struktur relasi many-to-many: CPL dipetakan ke Mata Kuliah dan CPMK dengan kontrol total bobot kontribusi.</p>
+        </div>
+      </div>
+
+      <!-- Matriks CPL - CPMK -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">📐 Matriks Pemetaan CPL ➔ CPMK (Kunci Perhitungan Nilai)</span>
+          <span style="font-size:12px; color:#475569;">Klik tombol persentase untuk mengubah bobot kontribusi</span>
+        </div>
+        <div class="panel-body" id="matrix-cpl-cpmk-container">
+          <!-- Diisi via app.js -->
+        </div>
+      </div>
+
+      <!-- Matriks CPL - Mata Kuliah -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">🏛️ Matriks Distribusi CPL pada Mata Kuliah</span>
+        </div>
+        <div class="panel-body" id="matrix-cpl-course-container">
+          <!-- Diisi via app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: ASESMEN & INPUT NILAI MAHASISWA -->
+    <!-- ========================================== -->
+    <section id="tab-grading" class="tab-content">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Penilaian Kelas Perkuliahan (Asesmen Sub-CPMK)</h2>
+          <p class="section-desc">Penginputan nilai mahasiswa pada komponen tugas, kuis, UTS, praktikum, dan portofolio yang terhubung ke Sub-CPMK.</p>
+        </div>
+        <div>
+          <label style="font-size:13px; font-weight:700; color:#334155; margin-right:8px;">Pilih Kelas:</label>
+          <select id="select-grading-class" class="form-control" style="width:360px; display:inline-block;">
+            <!-- Diisi via app.js -->
+          </select>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">📋 Lembar Nilai Komponen Asesmen (Autosave & Rekalkulasi Otomatis)</span>
+          <span style="font-size:12px; color:#059669; font-weight:600;">✓ Nilai otomatis tersimpan saat berpindah kotak input</span>
+        </div>
+        <div class="panel-body" id="grading-table-container">
+          <!-- Spreadsheet Grid Nilai -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: ANALISIS CAPAIAN MAHASISWA -->
+    <!-- ========================================== -->
+    <section id="tab-students" class="tab-content">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Analisis Capaian Pembelajaran Individual Mahasiswa</h2>
+          <p class="section-desc">Profil radar kompetensi dan rincian capaian CPMK/CPL untuk pendampingan akademik dan Surat Keterangan Pendamping Ijazah (SKPI).</p>
+        </div>
+        <div>
+          <label style="font-size:13px; font-weight:700; color:#334155; margin-right:8px;">Pilih Mahasiswa:</label>
+          <select id="select-student-analysis" class="form-control" style="width:380px; display:inline-block;">
+            <!-- Diisi via app.js -->
+          </select>
+        </div>
+      </div>
+
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; margin-bottom:24px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 id="analysis-student-name" style="font-size:19px; font-weight:700; color:#0f172a;">-</h3>
+            <p id="analysis-student-nim" style="font-size:13px; color:#64748b; margin-top:2px;">-</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="window.print()">
+            🖨️ Cetak Transkrip CPL
+          </button>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <!-- Radar Chart Individu -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">🎯 Profil Radar Ketercapaian CPL Mahasiswa</span>
+            <span style="font-size:12px; color:#d97706; font-weight:600;">Ambang Kelulusan: 70%</span>
+          </div>
+          <div class="panel-body">
+            <div class="chart-container">
+              <canvas id="studentRadarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Capaian CPL Individu -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">📋 Rekapitulasi Capaian per CPL</span>
+          </div>
+          <div class="table-responsive">
+            <table class="academic-table" style="font-size:12.5px;">
+              <thead>
+                <tr>
+                  <th style="width:85px;">Kode</th>
+                  <th>Kategori & Deskripsi</th>
+                  <th style="text-align:center; width:90px;">Skor</th>
+                  <th style="text-align:center; width:110px;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="student-cpl-tbody">
+                <!-- Diisi via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail CPMK Mahasiswa -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">🔍 Rincian Pencapaian CPMK per Mata Kuliah</span>
+        </div>
+        <div class="table-responsive">
+          <table class="academic-table" style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th style="width:220px;">Mata Kuliah & Kelas</th>
+                <th style="width:110px;">Kode CPMK</th>
+                <th>Deskripsi CPMK</th>
+                <th style="width:110px; text-align:center;">Nilai Capaian</th>
+              </tr>
+            </thead>
+            <tbody id="student-cpmk-tbody">
+              <!-- Diisi via app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: MASTER CPL & KURIKULUM -->
+    <!-- ========================================== -->
+    <section id="tab-master" class="tab-content">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Master Data CPL & Kurikulum</h2>
+          <p class="section-desc">Pengelolaan rumusan Capaian Pembelajaran Lulusan (CPL) sesuai pedoman SN-Dikti dan kurikulum program studi.</p>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px;">
+        <!-- Tabel CPL -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">📋 Daftar CPL Kurikulum 2024</span>
+          </div>
+          <div class="table-responsive">
+            <table class="academic-table">
+              <thead>
+                <tr>
+                  <th style="width:90px;">Kode CPL</th>
+                  <th style="width:160px;">Kategori</th>
+                  <th>Rumusan Deskripsi</th>
+                  <th style="text-align:center; width:130px;">CPMK Terpetakan</th>
+                </tr>
+              </thead>
+              <tbody id="master-cpl-tbody">
+                <!-- Diisi via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Form Tambah CPL -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">➕ Tambah CPL Baru</span>
+          </div>
+          <div class="panel-body">
+            <form id="form-add-cpl">
+              <div class="form-group">
+                <label class="form-label">Kode CPL:</label>
+                <input type="text" id="input-cpl-code" class="form-control" placeholder="Contoh: CPL-07" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Kategori Ranah:</label>
+                <select id="input-cpl-category" class="form-control" required>
+                  <option value="sikap">Sikap (Attitude)</option>
+                  <option value="pengetahuan">Pengetahuan (Knowledge)</option>
+                  <option value="keterampilan_umum">Keterampilan Umum (General Skills)</option>
+                  <option value="keterampilan_khusus">Keterampilan Khusus (Specific Skills)</option>
+                  <option value="kemandirian">Kemandirian & Tanggung Jawab</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Rumusan Deskripsi:</label>
+                <textarea id="input-cpl-desc" class="form-control" rows="4" placeholder="Tuliskan rumusan kompetensi CPL..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">
+                💾 Simpan CPL
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 6: LAPORAN AKREDITASI & TINDAK LANJUT -->
+    <!-- ========================================== -->
+    <section id="tab-reports" class="tab-content">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Laporan Akreditasi & Tindak Lanjut Mutu (CQI)</h2>
+          <p class="section-desc">Dokumentasi hasil pengukuran CPL untuk Laporan Evaluasi Diri (LED), LKPS, dan rencana tindakan perbaikan (Continuous Quality Improvement).</p>
+        </div>
+        <div class="no-print">
+          <button class="btn btn-success btn-sm" onclick="exportAccreditationReportExcel()">
+            📊 Ekspor Format Akreditasi (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Riwayat Laporan -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">📑 Riwayat Laporan Pengukuran CPL Periode Akademik</span>
+        </div>
+        <div class="table-responsive">
+          <table class="academic-table" style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th style="width:120px;">No. Dokumen</th>
+                <th>Program Studi</th>
+                <th>Tahun Akademik</th>
+                <th>Jenis Laporan</th>
+                <th>Penyusun</th>
+                <th>Tanggal Generate</th>
+                <th style="text-align:center; width:130px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="reports-history-tbody">
+              <!-- Diisi via app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rencana Perbaikan Mutu (CQI) -->
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px;">
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">🛡️ Tindak Lanjut Perbaikan Mutu (CPL Improvement Actions)</span>
+          </div>
+          <div class="table-responsive">
+            <table class="academic-table" style="font-size:12.5px;">
+              <thead>
+                <tr>
+                  <th style="width:85px;">CPL</th>
+                  <th>Identifikasi Masalah</th>
+                  <th>Rencana Perbaikan</th>
+                  <th style="width:120px;">Penanggung Jawab</th>
+                  <th style="width:100px;">Target</th>
+                  <th style="width:110px;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="improvement-actions-tbody">
+                <!-- Diisi via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Form Tambah Tindak Lanjut -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">➕ Tambah Tindak Lanjut Mutu</span>
+          </div>
+          <div class="panel-body">
+            <form id="form-add-improvement">
+              <div class="form-group">
+                <label class="form-label">Terkait CPL:</label>
+                <select id="input-action-cpl" class="form-control" required>
+                  <option value="1">CPL-01 (Sikap & Etika)</option>
+                  <option value="2">CPL-02 (Pengetahuan Asesmen)</option>
+                  <option value="3">CPL-03 (Pemikiran Kritis)</option>
+                  <option value="4">CPL-04 (Perancangan Instrumen)</option>
+                  <option value="5">CPL-05 (Layanan Berbasis Bukti)</option>
+                  <option value="6">CPL-06 (Kemandirian)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Deskripsi Masalah/Temuan:</label>
+                <textarea id="input-action-issue" class="form-control" rows="2" placeholder="Jelaskan kendala ketercapaian..." required></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Rencana Tindakan Perbaikan:</label>
+                <textarea id="input-action-plan" class="form-control" rows="2" placeholder="Rencana aksi yang akan dilakukan..." required></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Target Tanggal Selesai:</label>
+                <input type="date" id="input-action-date" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Status Awal:</label>
+                <select id="input-action-status" class="form-control">
+                  <option value="direncanakan">Direncanakan</option>
+                  <option value="berjalan">Sedang Berjalan</option>
+                  <option value="selesai">Selesai</option>
+                  <option value="ditunda">Ditunda</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">
+                💾 Simpan Tindakan
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Script Aplikasi -->
+  <script src="/js/app.js"></script>
+</body>
+</html>

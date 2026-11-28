@@ -1,0 +1,28 @@
+services:
+  cpl-obe-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cpl-obe-app
+    restart: unless-stopped
+    ports:
+      # KEAMANAN TINGGI (ANTI-RANSOMWARE & BOT SCANNER):
+      # Port 8586 HANYA dibind ke 127.0.0.1 (localhost) VPS, BUKAN ke 0.0.0.0 (IP Publik).
+      # Bot peretas dan ransomware luar tidak bisa mendeteksi atau menyentuh port ini langsung.
+      - "127.0.0.1:8586:8000"
+    environment:
+      - NODE_ENV=production
+      - PORT=8000
+    security_opt:
+      # Mencegah proses di dalam container menaikkan privilese hak akses (no privilege escalation)
+      - no-new-privileges:true
+    volumes:
+      # Data SQLite dan file ekspor disimpan dalam Docker Volume terisolasi
+      - cpl_data:/app/data
+      - cpl_exports:/app/export
+
+volumes:
+  cpl_data:
+    driver: local
+  cpl_exports:
+    driver: local

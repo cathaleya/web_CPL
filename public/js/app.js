@@ -1,0 +1,1079 @@
+// public/js/app.js - Logic Frontend & Interaktivitas Sistem CPL-OBE
+let dashboardRadarChart = null;
+let dashboardCohortChart = null;
+let studentRadarChart = null;
+let currentGradingClassId = 1;
+let currentSelectedStudentId = 1;
+
+// Konfigurasi Standar Chart.js dengan Nuansa Akademik Profesional (Bukan AI)
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#334155';
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTabs();
+  loadDashboardData();
+  setupClassGradingSelector();
+  setupStudentSelector();
+  loadMasterCplData();
+  loadMatrixData();
+  loadReportsData();
+});
+
+// ==========================================
+// TAB NAVIGATION
+// ==========================================
+function initTabs() {
+  const tabs = document.querySelectorAll('.tab-btn');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+      tab.classList.add('active');
+      const targetId = tab.getAttribute('data-tab');
+      const targetContent = document.getElementById(targetId);
+      if (targetContent) {
+        targetContent.classList.add('active');
+      }
+
+      // Reload chart rendering jika tab chart dibuka
+      if (targetId === 'tab-dashboard' && dashboardRadarChart) {
+        dashboardRadarChart.resize();
+        if (dashboardCohortChart) dashboardCohortChart.resize();
+      }
+      if (targetId === 'tab-matrix') {
+        loadMatrixData();
+      }
+      if (targetId === 'tab-grading') {
+        loadClassGrading(currentGradingClassId);
+      }
+      if (targetId === 'tab-students') {
+        loadStudentAnalysis(currentSelectedStudentId);
+      }
+      if (targetId === 'tab-reports') {
+        loadReportsData();
+      }
+    });
+  });
+}
+
+// ==========================================
+// 1. DASHBOARD EKSEKUTIF
+// ==========================================
+async function loadDashboardData() {
+  try {
+    const res = await fetch('/api/dashboard/stats');
+    const json = await res.json();
+    if (!json.success) return;
+
+    const { summary, cplScores, distribution, cohortScores, recentActions } = json.data;
+
+    // Metric Summary Cards
+    document.getElementById('stat-avg-score').textContent = `${summary.overallAverage}%`;
+    document.getElementById('stat-students').textContent = summary.totalStudents;
+    document.getElementById('stat-cpls').textContent = summary.totalCpls;
+    document.getElementById('stat-courses').textContent = summary.totalCourses;
+
+    // Render Radar Chart Capaian CPL Program Studi
+    renderDashboardRadar(cplScores);
+
+    // Render Bar Chart Capaian per Angkatan
+    renderCohortBar(cohortScores);
+
+    // Render Tabel Rincian Capaian CPL
+    renderCplSummaryTable(cplScores);
+
+    // Render Distribusi Kategori
+    renderDistributionStats(distribution);
+
+    // Render Tindak Lanjut Mutu Terkini
+    renderRecentActions(recentActions);
+
+  } catch (err) {
+    console.error('Gagal memuat dashboard:', err);
+  }
+}
+
+function renderDashboardRadar(cpls) {
+  const ctx = document.getElementById('radarCplChart');
+  if (!ctx) return;
+
+  const labels = cpls.map(c => c.code);
+  const dataValues = cpls.map(c => Number(Number(c.avg_score).toFixed(1)));
+  const targetValues = cpls.map(() => 75.0); // Standar Minimal Target Prodi (75%)
+
+  if (dashboardRadarChart) {
+    dashboardRadarChart.destroy();
+  }
+
+  dashboardRadarChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Capaian Rata-Rata Mahasiswa',
+          data: dataValues,
+          backgroundColor: 'rgba(30, 58, 138, 0.18)', // Deep Navy Translucent
+          borderColor: '#1e3a8a',                     // Solid Navy
+          borderWidth: 2.2,
+          pointBackgroundColor: '#1e3a8a',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius: 4.5
+        },
+        {
+          label: 'Target Mutu Program Studi (75%)',
+          data: targetValues,
+          backgroundColor: 'rgba(180, 83, 9, 0.05)',
+          borderColor: '#b45309', // Muted Bronze / Amber
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { boxWidth: 14, font: { weight: 600 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%`
+          }
+        }
+      },
+      scales: {
+        r: {
+          min: 0,
+          max: 100,
+          ticks: {
+            stepSize: 20,
+            backdropColor: 'transparent',
+            font: { size: 10 }
+          },
+          grid: {
+            color: '#e2e8f0'
+          },
+          angleLines: {
+            color: '#cbd5e1'
+          },
+          pointLabels: {
+            font: { size: 12, weight: 700 },
+            color: '#1e293b'
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderCohortBar(cohorts) {
+  const ctx = document.getElementById('cohortBarChart');
+  if (!ctx) return;
+
+  const labels = cohorts.map(c => `Angkatan ${c.entry_year} (${c.student_count} mhs)`);
+  const values = cohorts.map(c => Number(c.avg_score));
+
+  if (dashboardCohortChart) {
+    dashboardCohortChart.destroy();
+  }
+
+  dashboardCohortChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Capaian Rata-Rata CPL (%)',
+          data: values,
+          backgroundColor: ['#1e40af', '#0284c7'],
+          borderColor: ['#1e3a8a', '#0369a1'],
+          borderWidth: 1.2,
+          borderRadius: 6,
+          barPercentage: 0.55
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` Capaian CPL: ${ctx.raw}%`
+          }
+        }
+      },
+      scales: {
+        y: {
+          min: 0,
+          max: 100,
+          grid: { color: '#f1f5f9' },
+          ticks: { stepSize: 20 }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { font: { weight: 600 } }
+        }
+      }
+    }
+  });
+}
+
+function renderCplSummaryTable(cpls) {
+  const tbody = document.getElementById('cpl-summary-tbody');
+  if (!tbody) return;
+
+  tbody.innerHTML = cpls.map((c, idx) => {
+    const avg = Number(c.avg_score);
+    let category = 'kurang';
+    if (avg >= 80) category = 'sangat_baik';
+    else if (avg >= 70) category = 'baik';
+    else if (avg >= 55) category = 'cukup';
+
+    const catLabels = {
+      'sangat_baik': 'Sangat Baik',
+      'baik': 'Baik (Tercapai)',
+      'cukup': 'Cukup (Perlu Penguatan)',
+      'kurang': 'Kurang (Perlu Perbaikan)'
+    };
+
+    return `
+      <tr>
+        <td style="font-weight:700; color:#1e3a8a;">${c.code}</td>
+        <td>
+          <div style="font-weight:600; color:#0f172a;">${formatCategory(c.category)}</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">${c.description}</div>
+        </td>
+        <td style="font-weight:800; font-size:15px; text-align:center;">
+          ${avg.toFixed(1)}%
+        </td>
+        <td style="text-align:center;">
+          <span class="status-pill status-${category}">
+            ${catLabels[category]}
+          </span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderDistributionStats(distribution) {
+  const container = document.getElementById('distribution-container');
+  if (!container) return;
+
+  const total = distribution.reduce((acc, cur) => acc + cur.count, 0) || 1;
+  const categories = [
+    { key: 'sangat_baik', label: 'Sangat Baik (>=80%)', color: 'sangat-baik' },
+    { key: 'baik', label: 'Baik (70-79%)', color: 'baik' },
+    { key: 'cukup', label: 'Cukup (55-69%)', color: 'cukup' },
+    { key: 'kurang', label: 'Kurang (<55%)', color: 'kurang' }
+  ];
+
+  container.innerHTML = categories.map(cat => {
+    const found = distribution.find(d => d.achievement_category === cat.key);
+    const count = found ? found.count : 0;
+    const pct = ((count / total) * 100).toFixed(1);
+
+    return `
+      <div style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:600; margin-bottom:4px;">
+          <span>${cat.label}</span>
+          <span>${count} nilai (${pct}%)</span>
+        </div>
+        <div style="background:#e2e8f0; height:8px; border-radius:9999px; overflow:hidden;">
+          <div style="width:${pct}%; height:100%; background:var(--status-${cat.color});"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderRecentActions(actions) {
+  const container = document.getElementById('recent-actions-container');
+  if (!container) return;
+
+  if (!actions || actions.length === 0) {
+    container.innerHTML = '<div style="color:#64748b; font-size:13px;">Belum ada tindakan perbaikan mutu aktif.</div>';
+    return;
+  }
+
+  container.innerHTML = actions.map(a => `
+    <div style="border-left:3px solid #1e3a8a; padding-left:12px; margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; color:#1e3a8a; font-size:12.5px;">${a.cpl_code}</span>
+        <span class="status-pill status-${a.status === 'selesai' ? 'sangat-baik' : (a.status === 'berjalan' ? 'baik' : 'cukup')}">
+          ${a.status}
+        </span>
+      </div>
+      <div style="font-size:13px; font-weight:600; color:#0f172a; margin-top:2px;">${a.issue_description}</div>
+      <div style="font-size:12px; color:#475569; margin-top:2px;">Rencana: ${a.improvement_plan}</div>
+      <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Target: ${a.target_date || '-'} • PIC: ${a.pic_name || 'Kaprodi'}</div>
+    </div>
+  `).join('');
+}
+
+// ==========================================
+// 2. MATRIKS PEMETAAN KURIKULUM OBE
+// ==========================================
+async function loadMatrixData() {
+  try {
+    // Matriks CPL - Mata Kuliah
+    const resCourse = await fetch('/api/matrix/cpl-course');
+    const jsonCourse = await resCourse.json();
+    if (jsonCourse.success) {
+      renderCplCourseMatrix(jsonCourse.data);
+    }
+
+    // Matriks CPL - CPMK
+    const resCpmk = await fetch('/api/matrix/cpl-cpmk');
+    const jsonCpmk = await resCpmk.json();
+    if (jsonCpmk.success) {
+      renderCplCpmkMatrix(jsonCpmk.data);
+    }
+  } catch (err) {
+    console.error('Gagal memuat data matriks:', err);
+  }
+}
+
+function renderCplCourseMatrix(data) {
+  const container = document.getElementById('matrix-cpl-course-container');
+  if (!container) return;
+
+  const { cpls, courses, mappings } = data;
+
+  let html = `
+    <table class="academic-table" style="font-size:12.5px;">
+      <thead>
+        <tr>
+          <th style="min-width:180px;">Mata Kuliah / SKS</th>
+          ${cpls.map(c => `<th style="text-align:center; min-width:80px;" title="${c.description}">${c.code}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  courses.forEach(cr => {
+    html += `<tr>`;
+    html += `<td>
+      <div style="font-weight:700; color:#0f172a;">${cr.code} - ${cr.name}</div>
+      <div style="font-size:11.5px; color:#64748b;">${cr.sks} SKS • Semester ${cr.semester}</div>
+    </td>`;
+
+    cpls.forEach(cpl => {
+      const map = mappings.find(m => m.cpl_id === cpl.id && m.course_id === cr.id);
+      if (map && Number(map.contribution_weight) > 0) {
+        html += `<td class="matrix-cell">
+          <span class="matrix-active" title="Bobot Kontribusi: ${map.contribution_weight}%">
+            ✓ ${Number(map.contribution_weight).toFixed(0)}%
+          </span>
+        </td>`;
+      } else {
+        html += `<td class="matrix-cell" style="color:#cbd5e1;">-</td>`;
+      }
+    });
+
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+}
+
+function renderCplCpmkMatrix(data) {
+  const container = document.getElementById('matrix-cpl-cpmk-container');
+  if (!container) return;
+
+  const { cpls, cpmks, mappings, audit } = data;
+
+  let html = `
+    <div style="margin-bottom:16px;">
+      <div style="font-size:13px; font-weight:700; color:#334155; margin-bottom:8px;">Status Audit Integritas Bobot CPL (Total Kontribusi Harus 100%):</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+  `;
+
+  cpls.forEach(c => {
+    const val = audit[c.id];
+    const isValid = val && val.isValid;
+    html += `
+      <span class="badge-tag ${isValid ? 'badge-secure' : 'status-pill status-kurang'}" style="padding:6px 12px;">
+        ${isValid ? '✓' : '⚠️'} ${c.code}: ${val ? val.totalWeight.toFixed(1) : 0}% 
+        <span style="font-size:11px; font-weight:normal;">(${isValid ? 'Valid' : 'Belum 100%'})</span>
+      </span>
+    `;
+  });
+
+  html += `
+      </div>
+    </div>
+    <table class="academic-table" style="font-size:12.5px;">
+      <thead>
+        <tr>
+          <th style="min-width:260px;">Mata Kuliah & CPMK</th>
+          ${cpls.map(c => `<th style="text-align:center; min-width:85px;">${c.code}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  cpmks.forEach(cp => {
+    html += `<tr>`;
+    html += `<td>
+      <div style="font-weight:700; color:#0f172a;">${cp.course_code}: ${cp.code}</div>
+      <div style="font-size:11.5px; color:#475569; margin-top:2px;">${cp.description}</div>
+    </td>`;
+
+    cpls.forEach(cpl => {
+      const map = mappings.find(m => m.cpl_id === cpl.id && m.cpmk_id === cp.id);
+      const weight = map ? Number(map.contribution_weight) : 0;
+
+      html += `<td class="matrix-cell">
+        <button class="btn btn-sm ${weight > 0 ? 'btn-secondary' : ''}" 
+          style="font-size:11px; padding:3px 7px; ${weight > 0 ? 'border-color:#1e3a8a; color:#1e3a8a; font-weight:700;' : 'color:#94a3b8; border-color:#e2e8f0;'}"
+          onclick="editCplCpmkWeight(${cpl.id}, '${cpl.code}', ${cp.id}, '${cp.course_code} ${cp.code}', ${weight})">
+          ${weight > 0 ? `${weight.toFixed(0)}%` : '+ 0%'}
+        </button>
+      </td>`;
+    });
+
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+}
+
+// Modal Prompt untuk mengedit bobot CPL-CPMK
+async function editCplCpmkWeight(cplId, cplCode, cpmkId, cpmkCode, currentWeight) {
+  const input = prompt(`Masukkan bobot kontribusi (%) untuk pemetaan:\n${cplCode} ➔ ${cpmkCode}\n(Rentang 0 s/d 100, masukkan 0 untuk menghapus pemetaan):`, currentWeight);
+  if (input === null) return;
+
+  const weight = parseFloat(input);
+  if (isNaN(weight) || weight < 0 || weight > 100) {
+    alert('Nilai bobot tidak valid. Harus angka antara 0 hingga 100.');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/matrix/cpl-cpmk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cpl_id: cplId,
+        cpmk_id: cpmkId,
+        contribution_weight: weight
+      })
+    });
+    const json = await res.json();
+    if (json.success) {
+      alert(`Berhasil memperbarui pemetaan. ${json.validation.message}`);
+      loadMatrixData();
+      loadDashboardData();
+    } else {
+      alert(`Gagal: ${json.message}`);
+    }
+  } catch (err) {
+    alert('Terjadi kesalahan jaringan.');
+  }
+}
+
+// ==========================================
+// 3. MASTER CPL & KURIKULUM
+// ==========================================
+async function loadMasterCplData() {
+  try {
+    const res = await fetch('/api/cpls');
+    const json = await res.json();
+    if (!json.success) return;
+
+    const tbody = document.getElementById('master-cpl-tbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = json.data.map((c, i) => `
+      <tr>
+        <td style="font-weight:700; color:#1e3a8a;">${c.code}</td>
+        <td>
+          <span class="badge-tag" style="background:#f1f5f9; color:#334155; font-size:11.5px;">
+            ${formatCategory(c.category)}
+          </span>
+        </td>
+        <td style="color:#0f172a;">${c.description}</td>
+        <td style="text-align:center;">
+          <span class="badge-tag ${Number(c.total_cpmk_weight) === 100 ? 'badge-secure' : 'status-pill status-cukup'}">
+            ${c.mapped_cpmks_count} CPMK (${Number(c.total_cpmk_weight).toFixed(0)}%)
+          </span>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    console.error('Gagal memuat master CPL:', err);
+  }
+}
+
+function formatCategory(cat) {
+  const map = {
+    'pengetahuan': 'Pengetahuan (Knowledge)',
+    'keterampilan_umum': 'Keterampilan Umum (General Skills)',
+    'keterampilan_khusus': 'Keterampilan Khusus (Specific Skills)',
+    'sikap': 'Sikap & Tata Nilai (Attitude)',
+    'kemandirian': 'Kemandirian & Tanggung Jawab'
+  };
+  return map[cat] || cat;
+}
+
+// Form Submit Tambah CPL Baru
+const addCplForm = document.getElementById('form-add-cpl');
+if (addCplForm) {
+  addCplForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('input-cpl-code').value.trim();
+    const category = document.getElementById('input-cpl-category').value;
+    const description = document.getElementById('input-cpl-desc').value.trim();
+
+    if (!code || !description) {
+      alert('Kode dan deskripsi CPL wajib diisi.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/cpls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ curricula_id: 1, code, category, description })
+      });
+      const json = await res.json();
+      if (json.success) {
+        alert('CPL baru berhasil ditambahkan!');
+        addCplForm.reset();
+        loadMasterCplData();
+        loadDashboardData();
+        loadMatrixData();
+      } else {
+        alert(json.message);
+      }
+    } catch (err) {
+      alert('Terjadi kesalahan koneksi.');
+    }
+  });
+}
+
+// ==========================================
+// 4. ASESMEN & INPUT NILAI MAHASISWA
+// ==========================================
+async function setupClassGradingSelector() {
+  const select = document.getElementById('select-grading-class');
+  if (!select) return;
+
+  try {
+    const res = await fetch('/api/classes');
+    const json = await res.json();
+    if (!json.success) return;
+
+    select.innerHTML = json.data.map(cls => `
+      <option value="${cls.id}" ${cls.id === currentGradingClassId ? 'selected' : ''}>
+        ${cls.course_code} - ${cls.course_name} (${cls.class_name}) • ${cls.academic_year} ${cls.semester}
+      </option>
+    `).join('');
+
+    select.addEventListener('change', (e) => {
+      currentGradingClassId = Number(e.target.value);
+      loadClassGrading(currentGradingClassId);
+    });
+
+    loadClassGrading(currentGradingClassId);
+  } catch (err) {
+    console.error('Gagal memuat daftar kelas:', err);
+  }
+}
+
+async function loadClassGrading(classId) {
+  const container = document.getElementById('grading-table-container');
+  if (!container) return;
+
+  container.innerHTML = '<div style="padding:20px; color:#64748b;">Memuat data komponen dan nilai mahasiswa...</div>';
+
+  try {
+    const res = await fetch(`/api/classes/${classId}/grading`);
+    const json = await res.json();
+    if (!json.success) {
+      container.innerHTML = `<div style="color:#b91c1c;">${json.message}</div>`;
+      return;
+    }
+
+    const { class: cls, components, students, scores, cpmkAttainments } = json.data;
+
+    let html = `
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-weight:700; color:#0f172a; font-size:15px;">${cls.course_code} - ${cls.course_name} (${cls.class_name})</div>
+            <div style="font-size:12.5px; color:#64748b;">Total ${students.length} Mahasiswa • ${components.length} Komponen Penilaian Terpetakan</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="exportGradingToExcel(${classId})">
+            📊 Ekspor Rekap Nilai (.xlsx)
+          </button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="academic-table" style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th style="min-width:110px;">NIM</th>
+              <th style="min-width:180px;">Nama Mahasiswa</th>
+              ${components.map(comp => `
+                <th style="text-align:center; min-width:115px;" title="${comp.name} (${comp.sub_cpmk_code})">
+                  <div style="font-weight:700; color:#1e3a8a;">${comp.name}</div>
+                  <div style="font-size:11px; color:#64748b; font-weight:normal;">${comp.sub_cpmk_code} • Bobot: ${Number(comp.weight).toFixed(0)}%</div>
+                </th>
+              `).join('')}
+              <th style="text-align:center; min-width:100px; background:#eff6ff; color:#1e40af;">Rata-Rata</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    students.forEach(st => {
+      let studentSum = 0;
+      let compCount = 0;
+
+      html += `<tr>`;
+      html += `<td style="font-weight:700; color:#1e3a8a;">${st.nim}</td>`;
+      html += `<td style="font-weight:600; color:#0f172a;">${st.name}</td>`;
+
+      components.forEach(comp => {
+        const foundScore = scores.find(s => s.assessment_component_id === comp.id && s.student_id === st.id);
+        const scoreVal = foundScore ? Number(foundScore.score) : 0;
+        studentSum += scoreVal;
+        compCount++;
+
+        html += `
+          <td style="text-align:center;">
+            <input type="number" step="0.5" min="0" max="${comp.max_score}" 
+              class="score-input"
+              value="${scoreVal}"
+              data-comp-id="${comp.id}"
+              data-student-id="${st.id}"
+              data-class-id="${classId}"
+              onchange="saveStudentScore(this)"
+              title="Maksimal: ${comp.max_score}" />
+          </td>
+        `;
+      });
+
+      const avgScore = compCount > 0 ? (studentSum / compCount).toFixed(1) : 0;
+      html += `
+        <td style="text-align:center; font-weight:800; background:#f0fdf4; color:#065f46;">
+          ${avgScore}
+        </td>
+      `;
+
+      html += `</tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    container.innerHTML = html;
+
+  } catch (err) {
+    container.innerHTML = '<div style="color:#b91c1c;">Gagal memuat lembar penilaian.</div>';
+  }
+}
+
+// Simpan nilai mahasiswa saat input diubah
+async function saveStudentScore(inputElem) {
+  const componentId = Number(inputElem.getAttribute('data-comp-id'));
+  const studentId = Number(inputElem.getAttribute('data-student-id'));
+  const classId = Number(inputElem.getAttribute('data-class-id'));
+  const score = parseFloat(inputElem.value);
+
+  if (isNaN(score) || score < 0 || score > 100) {
+    alert('Nilai harus berupa angka antara 0 s/d 100.');
+    return;
+  }
+
+  // Berikan feedback visual
+  inputElem.style.borderColor = '#3b82f6';
+
+  try {
+    const res = await fetch(`/api/classes/${classId}/grading`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        assessment_component_id: componentId,
+        student_id: studentId,
+        score: score
+      })
+    });
+    const json = await res.json();
+    if (json.success) {
+      inputElem.style.borderColor = '#10b981';
+      inputElem.style.backgroundColor = '#ecfdf5';
+      setTimeout(() => {
+        inputElem.style.borderColor = '#cbd5e1';
+        inputElem.style.backgroundColor = '#ffffff';
+      }, 1200);
+
+      // Refresh dashboard background calculation
+      loadDashboardData();
+    } else {
+      inputElem.style.borderColor = '#ef4444';
+      alert(json.message);
+    }
+  } catch (err) {
+    inputElem.style.borderColor = '#ef4444';
+    alert('Gagal menyimpan nilai.');
+  }
+}
+
+// ==========================================
+// 5. ANALISIS CAPAIAN MAHASISWA & RADAR INDIVIDU
+// ==========================================
+async function setupStudentSelector() {
+  const select = document.getElementById('select-student-analysis');
+  if (!select) return;
+
+  try {
+    const res = await fetch('/api/students');
+    const json = await res.json();
+    if (!json.success) return;
+
+    select.innerHTML = json.data.map(st => `
+      <option value="${st.id}" ${st.id === currentSelectedStudentId ? 'selected' : ''}>
+        ${st.nim} - ${st.name} (Angkatan ${st.entry_year}) • CPL: ${st.average_cpl_score || 0}%
+      </option>
+    `).join('');
+
+    select.addEventListener('change', (e) => {
+      currentSelectedStudentId = Number(e.target.value);
+      loadStudentAnalysis(currentSelectedStudentId);
+    });
+
+    loadStudentAnalysis(currentSelectedStudentId);
+  } catch (err) {
+    console.error('Gagal memuat selector mahasiswa:', err);
+  }
+}
+
+async function loadStudentAnalysis(studentId) {
+  try {
+    const res = await fetch(`/api/students/${studentId}/analysis`);
+    const json = await res.json();
+    if (!json.success) return;
+
+    const { student, cplAttainments, cpmkAttainments } = json.data;
+
+    // Header info mahasiswa
+    document.getElementById('analysis-student-name').textContent = student.name;
+    document.getElementById('analysis-student-nim').textContent = `NIM: ${student.nim} • Angkatan: ${student.entry_year} • Status: ${student.status.toUpperCase()}`;
+
+    // Render Radar Chart Mahasiswa Individu
+    renderStudentRadar(cplAttainments);
+
+    // Render Tabel Capaian CPL Mahasiswa
+    const cplTbody = document.getElementById('student-cpl-tbody');
+    if (cplTbody) {
+      cplTbody.innerHTML = cplAttainments.map(c => `
+        <tr>
+          <td style="font-weight:700; color:#1e3a8a;">${c.code}</td>
+          <td>
+            <div style="font-weight:600; color:#0f172a;">${formatCategory(c.category)}</div>
+            <div style="font-size:11.5px; color:#64748b;">${c.description}</div>
+          </td>
+          <td style="font-weight:800; font-size:15px; text-align:center;">
+            ${Number(c.attainment_score).toFixed(1)}%
+          </td>
+          <td style="text-align:center;">
+            <span class="status-pill status-${c.achievement_category}">
+              ${c.achievement_category.replace('_', ' ')}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Render Tabel Capaian CPMK Mahasiswa
+    const cpmkTbody = document.getElementById('student-cpmk-tbody');
+    if (cpmkTbody) {
+      cpmkTbody.innerHTML = cpmkAttainments.map(cp => `
+        <tr>
+          <td style="font-weight:700; color:#0f172a;">${cp.course_code} - ${cp.class_name}</td>
+          <td style="font-weight:600; color:#1e3a8a;">${cp.code}</td>
+          <td style="font-size:12.5px; color:#475569;">${cp.description}</td>
+          <td style="font-weight:800; text-align:center; color:#047857;">
+            ${Number(cp.attainment_score).toFixed(1)}%
+          </td>
+        </tr>
+      `).join('');
+    }
+
+  } catch (err) {
+    console.error('Gagal memuat analisis mahasiswa:', err);
+  }
+}
+
+function renderStudentRadar(cpls) {
+  const ctx = document.getElementById('studentRadarChart');
+  if (!ctx) return;
+
+  const labels = cpls.map(c => c.code);
+  const dataScores = cpls.map(c => Number(Number(c.attainment_score).toFixed(1)));
+  const passBenchmarks = cpls.map(() => 70.0); // Passing Grade Standar Kelulusan 70%
+
+  if (studentRadarChart) {
+    studentRadarChart.destroy();
+  }
+
+  studentRadarChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Capaian Mahasiswa',
+          data: dataScores,
+          backgroundColor: 'rgba(2, 132, 199, 0.20)', // Academic Sapphire Blue
+          borderColor: '#0284c7',
+          borderWidth: 2.2,
+          pointBackgroundColor: '#0284c7',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius: 4.5
+        },
+        {
+          label: 'Standar Kelulusan CPL (70%)',
+          data: passBenchmarks,
+          backgroundColor: 'transparent',
+          borderColor: '#d97706', // Warm Amber
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { boxWidth: 14, font: { weight: 600 } }
+        }
+      },
+      scales: {
+        r: {
+          min: 0,
+          max: 100,
+          ticks: { stepSize: 20, backdropColor: 'transparent' },
+          grid: { color: '#e2e8f0' },
+          pointLabels: { font: { size: 12, weight: 700 }, color: '#1e293b' }
+        }
+      }
+    }
+  });
+}
+
+// ==========================================
+// 6. LAPORAN AKREDITASI & TINDAK LANJUT MUTU
+// ==========================================
+async function loadReportsData() {
+  try {
+    const res = await fetch('/api/reports');
+    const json = await res.json();
+    if (!json.success) return;
+
+    const { reports, actions } = json.data;
+
+    // Tabel Laporan Periode
+    const repTbody = document.getElementById('reports-history-tbody');
+    if (repTbody) {
+      repTbody.innerHTML = reports.map(r => `
+        <tr>
+          <td style="font-weight:700; color:#1e3a8a;">LAP-OBE-${r.id.toString().padStart(3, '0')}</td>
+          <td>${r.prodi_name}</td>
+          <td>${r.academic_year} ${r.semester || '-'}</td>
+          <td>
+            <span class="badge-tag badge-curriculum">
+              ${r.report_type.replace(/_/g, ' ')}
+            </span>
+          </td>
+          <td>${r.author_name || 'Admin OBE'}</td>
+          <td>${r.generated_at}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="exportAccreditationReportExcel()">
+              📥 Ekspor XLSX
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Tabel Tindak Lanjut Mutu (Improvement Actions)
+    const actTbody = document.getElementById('improvement-actions-tbody');
+    if (actTbody) {
+      actTbody.innerHTML = actions.map(a => `
+        <tr>
+          <td style="font-weight:700; color:#1e3a8a;">${a.cpl_code}</td>
+          <td style="color:#0f172a; font-weight:600;">${a.issue_description}</td>
+          <td style="color:#334155;">${a.improvement_plan}</td>
+          <td style="font-weight:600;">${a.pic_name || 'Kaprodi'}</td>
+          <td>${a.target_date || '-'}</td>
+          <td>
+            <span class="status-pill status-${a.status === 'selesai' ? 'sangat-baik' : (a.status === 'berjalan' ? 'baik' : 'cukup')}">
+              ${a.status}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+  } catch (err) {
+    console.error('Gagal memuat laporan:', err);
+  }
+}
+
+// Form Tambah Rencana Perbaikan Mutu
+const formAddAction = document.getElementById('form-add-improvement');
+if (formAddAction) {
+  formAddAction.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cpl_id = Number(document.getElementById('input-action-cpl').value);
+    const issue_description = document.getElementById('input-action-issue').value.trim();
+    const improvement_plan = document.getElementById('input-action-plan').value.trim();
+    const target_date = document.getElementById('input-action-date').value;
+    const status = document.getElementById('input-action-status').value;
+
+    if (!issue_description || !improvement_plan) {
+      alert('Deskripsi temuan dan rencana perbaikan wajib diisi.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/reports/improvement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cpl_id,
+          issue_description,
+          improvement_plan,
+          target_date,
+          status
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        alert('Tindak lanjut perbaikan mutu berhasil ditambahkan!');
+        formAddAction.reset();
+        loadReportsData();
+        loadDashboardData();
+      } else {
+        alert(json.message);
+      }
+    } catch (err) {
+      alert('Gagal menyimpan tindak lanjut.');
+    }
+  });
+}
+
+// ==========================================
+// 7. EKSPOR EXCEL & CETAK PDF
+// ==========================================
+function exportAccreditationReportExcel() {
+  if (typeof XLSX === 'undefined') {
+    alert('Library Excel belum siap.');
+    return;
+  }
+
+  fetch('/api/dashboard/stats')
+    .then(r => r.json())
+    .then(json => {
+      if (!json.success) return;
+
+      const cpls = json.data.cplScores;
+      const wsData = [
+        ['LAPORAN KETERCAPAIAN CAPAIAN PEMBELAJARAN LULUSAN (CPL-OBE)'],
+        ['Program Studi S1 Bimbingan dan Konseling - Kurikulum 2024'],
+        ['Tanggal Cetak:', new Date().toLocaleString('id-ID')],
+        [],
+        ['Kode CPL', 'Kategori', 'Deskripsi CPL', 'Rata-Rata Capaian (%)', 'Target Standar (%)', 'Status Mutu']
+      ];
+
+      cpls.forEach(c => {
+        const score = Number(c.avg_score);
+        let status = 'Kurang';
+        if (score >= 80) status = 'Sangat Baik';
+        else if (score >= 70) status = 'Baik (Tercapai)';
+        else if (score >= 55) status = 'Cukup';
+
+        wsData.push([
+          c.code,
+          formatCategory(c.category),
+          c.description,
+          score.toFixed(2),
+          75.0,
+          status
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+      // Lebar kolom rapi
+      ws['!cols'] = [
+        { wch: 12 },
+        { wch: 25 },
+        { wch: 45 },
+        { wch: 20 },
+        { wch: 18 },
+        { wch: 20 }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, 'Rekap_CPL_Akreditasi');
+      XLSX.writeFile(wb, `Laporan_CPL_Akreditasi_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    });
+}
+
+function exportGradingToExcel(classId) {
+  if (typeof XLSX === 'undefined') {
+    alert('Library Excel belum siap.');
+    return;
+  }
+
+  fetch(`/api/classes/${classId}/grading`)
+    .then(r => r.json())
+    .then(json => {
+      if (!json.success) return;
+      const { class: cls, components, students, scores } = json.data;
+
+      const headers = ['NIM', 'Nama Mahasiswa', 'Angkatan'];
+      components.forEach(c => {
+        headers.push(`${c.name} (${Number(c.weight)}%)`);
+      });
+      headers.push('Rata-Rata');
+
+      const rows = [headers];
+
+      students.forEach(st => {
+        const row = [st.nim, st.name, st.entry_year];
+        let total = 0;
+        components.forEach(comp => {
+          const sc = scores.find(s => s.assessment_component_id === comp.id && s.student_id === st.id);
+          const val = sc ? Number(sc.score) : 0;
+          row.push(val);
+          total += val;
+        });
+        row.push(components.length > 0 ? (total / components.length).toFixed(1) : 0);
+        rows.push(row);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, 'Nilai_Kelas');
+      XLSX.writeFile(wb, `Rekap_Nilai_${cls.course_code}_${cls.class_name}.xlsx`);
+    });
+}
