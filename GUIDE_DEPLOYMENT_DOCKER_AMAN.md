@@ -22,6 +22,7 @@ Panduan ini disusun berdasarkan arsitektur keamanan tingkat tinggi seperti pada 
 ## 2. Prasyarat di VPS Linux (Ubuntu / Debian)
 
 Jika VPS belum terpasang Docker dan Nginx, jalankan perintah berikut:
+
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y docker.io docker-compose nginx certbot python3-certbot-nginx
@@ -33,22 +34,28 @@ sudo systemctl enable --now docker
 ## 3. Langkah Instalasi di VPS
 
 ### Langkah 1: Unggah atau Clone Folder Proyek ke VPS
+
 Letakkan folder proyek di `/var/www/web_cpl`:
+
 ```bash
 cd /var/www
 # Contoh clone atau salin file:
-git clone <URL_REPO_ANDA> web_cpl
+git clone https://github.com/cathaleya/web_CPL
 cd /var/www/web_cpl
 ```
 
 ### Langkah 2: Build dan Jalankan Container Docker
+
 Jalankan Docker Compose dalam mode background (`-d`):
+
 ```bash
 docker-compose up -d --build
 ```
 
 ### Langkah 3: Periksa Status & Log Container
+
 Pastikan container berjalan dengan status `Up`:
+
 ```bash
 docker-compose ps
 docker-compose logs -f
@@ -61,14 +68,18 @@ docker-compose logs -f
 Agar aplikasi dapat diakses publik dengan aman melalui domain ber-HTTPS (SSL):
 
 ### Langkah 1: Pasang Konfigurasi Nginx
+
 Salin file `nginx-cpl.conf` ke direktori Nginx:
+
 ```bash
 sudo cp nginx-cpl.conf /etc/nginx/sites-available/cpl-obe
 sudo nano /etc/nginx/sites-available/cpl-obe
 ```
+
 *Ganti `server_name` dengan nama domain/subdomain kampus Anda (misal `cpl.kampus.ac.id`).*
 
 ### Langkah 2: Aktifkan Site & Reload Nginx
+
 ```bash
 sudo ln -s /etc/nginx/sites-available/cpl-obe /etc/nginx/sites-enabled/
 sudo nginx -t
@@ -76,9 +87,11 @@ sudo systemctl reload nginx
 ```
 
 ### Langkah 3: Pasang Sertifikat SSL HTTPS Gratis (Certbot)
+
 ```bash
 sudo certbot --nginx -d cpl.kampus.ac.id
 ```
+
 Pilih opsi **Redirect (2)** agar seluruh traffic HTTP dialihkan otomatis ke HTTPS yang terenkripsi.
 
 ---
@@ -86,6 +99,7 @@ Pilih opsi **Redirect (2)** agar seluruh traffic HTTP dialihkan otomatis ke HTTP
 ## 5. Menjalankan di Komputer Lokal (Tanpa Docker)
 
 Untuk pengembangan lokal di laptop/komputer:
+
 ```bash
 # Inisialisasi database dan seeder data awal
 node lib/seed.js
@@ -93,4 +107,5 @@ node lib/seed.js
 # Jalankan server
 node server.js
 ```
+
 Akses di browser: [http://localhost:8000](http://localhost:8000)

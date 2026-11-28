@@ -11,6 +11,7 @@ Chart.defaults.font.size = 12;
 Chart.defaults.color = '#334155';
 
 document.addEventListener('DOMContentLoaded', () => {
+  initUserSession();
   loadDashboardData();
   setupClassGradingSelector();
   setupStudentSelector();
@@ -18,7 +19,114 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCoursesData();
   loadMatrixData();
   loadReportsData();
+
+  window.addEventListener('click', (e) => {
+    const modal = document.getElementById('login-modal');
+    if (e.target === modal) {
+      closeLoginModal();
+    }
+  });
 });
+
+// ==========================================
+// AUTHENTICATION & LOGIN MANAGEMENT (GAYA SI-OBE)
+// ==========================================
+let currentUser = {
+  id: 1,
+  name: 'Dr. Bima Santoso',
+  role: 'kaprodi',
+  email: 'bima@kampus.ac.id'
+};
+
+function initUserSession() {
+  const saved = sessionStorage.getItem('cpl_obe_user');
+  if (saved) {
+    try {
+      currentUser = JSON.parse(saved);
+    } catch (e) {
+      console.warn('Gagal membaca sesi pengguna:', e);
+    }
+  }
+  updateUserDisplay(currentUser);
+}
+
+function updateUserDisplay(user) {
+  if (!user) return;
+  const avatarElem = document.getElementById('sidebar-user-avatar');
+  const nameElem = document.getElementById('sidebar-user-name');
+  const roleElem = document.getElementById('sidebar-user-role');
+  const topNameElem = document.getElementById('top-user-name');
+
+  const initial = user.name ? user.name.charAt(0).toUpperCase() : 'U';
+  if (avatarElem) avatarElem.textContent = initial;
+
+  let roleLabel = 'Asesor OBE';
+  if (user.role === 'kaprodi') roleLabel = 'Kaprodi / Asesor OBE';
+  else if (user.role === 'dosen') roleLabel = 'Dosen Pengampu MK';
+  else if (user.role === 'superadmin' || user.role === 'admin') roleLabel = 'Admin Mutu OBE';
+
+  if (nameElem) nameElem.textContent = user.name || 'Pengguna';
+  if (roleElem) roleElem.textContent = roleLabel;
+  if (topNameElem) topNameElem.textContent = `${user.name || 'Pengguna'} (${(user.role || 'OBE').toUpperCase()})`;
+}
+
+function openLoginModal() {
+  const modal = document.getElementById('login-modal');
+  if (modal) modal.classList.add('modal-show');
+}
+
+function closeLoginModal() {
+  const modal = document.getElementById('login-modal');
+  if (modal) modal.classList.remove('modal-show');
+}
+
+async function quickLogin(role) {
+  let username = 'kaprodi';
+  let password = '123';
+
+  if (role === 'dosen') {
+    username = 'dosen';
+  } else if (role === 'admin') {
+    username = 'admin';
+  }
+
+  const uInput = document.getElementById('login-username');
+  const pInput = document.getElementById('login-password');
+  if (uInput) uInput.value = username;
+  if (pInput) pInput.value = password;
+
+  await performLogin(username, password);
+}
+
+async function handleLoginSubmit(event) {
+  event.preventDefault();
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value.trim();
+  await performLogin(username, password);
+}
+
+async function performLogin(username, password) {
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (data.success && data.user) {
+      currentUser = data.user;
+      sessionStorage.setItem('cpl_obe_user', JSON.stringify(currentUser));
+      updateUserDisplay(currentUser);
+      closeLoginModal();
+      showToast(`Selamat datang, ${currentUser.name}!`);
+    } else {
+      alert(data.message || 'Username atau password tidak sesuai.');
+    }
+  } catch (err) {
+    console.error('Error saat login:', err);
+    alert('Terjadi kendala koneksi ke server.');
+  }
+}
 
 // ==========================================
 // TOAST NOTIFICATION (Model SI-OBE)
