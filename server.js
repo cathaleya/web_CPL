@@ -584,9 +584,11 @@ const server = http.createServer(async (req, res) => {
     if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
       const ext = path.extname(filePath).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const isVendor = pathname.startsWith('/vendor/');
+      const cacheHeader = isVendor ? 'public, max-age=86400' : 'no-cache, must-revalidate';
       res.writeHead(200, { 
         'Content-Type': contentType,
-        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+        'Cache-Control': cacheHeader
       });
       fs.createReadStream(filePath).pipe(res);
       return;
